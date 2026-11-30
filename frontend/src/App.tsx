@@ -7,6 +7,7 @@ import { FullPageLoader } from '@/components/RequireAuth';
 // Trang vào đầu tiên: tải ngay cùng bundle chính
 import { LandingPage } from '@/pages/user/LandingPage';
 import { AuthPage } from '@/pages/user/AuthPage';
+import { ResetPasswordPage } from '@/pages/user/ResetPasswordPage';
 import { OnboardingPage, SHOW_QUIZ_OPTION } from '@/pages/user/OnboardingPage';
 import { TOPIC_INFOS, getTopicBySlugOrName, type TopicInfo, type PracticeProblem } from '@/types';
 import { initTheme } from '@/lib/theme';
@@ -61,7 +62,7 @@ const ContestPage = lazyPage(() => import('@/pages/user/league/ContestPage').the
 const FlashcardMatchPage = lazyPage(() => import('@/pages/user/FlashcardMatchPage').then((m) => m.FlashcardMatchPage));
 
 /** Các trang học viên mới (chưa tự đánh giá) vẫn được vào */
-const ONBOARDING_ALLOWED_VIEWS: View[] = ['landing', 'auth', 'onboarding', 'self-rate', 'quiz', 'result'];
+const ONBOARDING_ALLOWED_VIEWS: View[] = ['landing', 'auth', 'reset-password', 'onboarding', 'self-rate', 'quiz', 'result'];
 // Các trang phụ thuộc trạng thái đăng nhập -> hiện loader trong lúc khôi phục phiên (F5)
 const SESSION_DEPENDENT_VIEWS: View[] = [
   'auth', 'admin', 'profile', 'settings', 'progress', 'history', 'create-flashcard', 'contest',
@@ -303,7 +304,7 @@ function App() {
   const [selectedFlashcardSetId, setSelectedFlashcardSetId] = useState<string>(initialState.selectedFlashcardSetId);
   const [editingFlashcardSetId, setEditingFlashcardSetId] = useState<string | null>(null);
 
-  const { user, initializing } = useAuth();
+  const { user, initializing, logout } = useAuth();
 
   // ── THEME INITIALIZATION & SYSTEM PREFERENCE LISTENER ──
   useEffect(() => {
@@ -690,6 +691,20 @@ function App() {
               nav('topics', {}, { replace: true });
             }
           }
+        }}
+      />
+    );
+  }
+
+  // ── Đặt lại mật khẩu (mở từ link trong email) ─────────────────────────────
+  if (view === 'reset-password') {
+    return (
+      <ResetPasswordPage
+        onBack={goLanding}
+        onGoLogin={() => nav('auth', { authMode: 'login' }, { replace: true })}
+        onResetDone={async () => {
+          // Backend đã đăng xuất mọi phiên -> xóa luôn phiên đang có trên máy này
+          if (user) await logout();
         }}
       />
     );

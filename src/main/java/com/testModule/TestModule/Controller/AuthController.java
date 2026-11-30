@@ -2,6 +2,7 @@ package com.testModule.TestModule.Controller;
 
 import com.testModule.TestModule.Security.AuthUserDetails;
 import com.testModule.TestModule.Service.AuthService;
+import com.testModule.TestModule.Service.PasswordResetService;
 import com.testModule.TestModule.Service.RefreshTokenService;
 import com.testModule.TestModule.Service.SelfAssessmentService;
 import com.testModule.TestModule.Service.TopicBandService;
@@ -43,6 +44,7 @@ public class AuthController {
     private final RefreshTokenService refreshTokenService;
     private final SelfAssessmentService selfAssessmentService;
     private final TopicBandService topicBandService;
+    private final PasswordResetService passwordResetService;
     private final boolean secureCookie;
 
     public AuthController(
@@ -50,11 +52,13 @@ public class AuthController {
             RefreshTokenService refreshTokenService,
             SelfAssessmentService selfAssessmentService,
             TopicBandService topicBandService,
+            PasswordResetService passwordResetService,
             @Value("${jwt.refresh-cookie-secure}") boolean secureCookie) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.selfAssessmentService = selfAssessmentService;
         this.topicBandService = topicBandService;
+        this.passwordResetService = passwordResetService;
         this.secureCookie = secureCookie;
     }
 
@@ -70,6 +74,35 @@ public class AuthController {
     @PostMapping("/register/send-code")
     public AuthService.SendCodeResult sendRegisterCode(@RequestBody SendCodeRequest request) {
         return authService.sendRegisterCode(request == null ? null : request.email());
+    }
+
+    // ---------- Quen mat khau ----------
+    public record ResetTokenRequest(String token) {
+    }
+
+    public record ResetPasswordRequest(String token, String newPassword) {
+    }
+
+    // Buoc 1: gui link dat lai toi email (luon tra ve giong nhau du email co ton tai hay khong)
+    @PostMapping("/password/forgot")
+    public PasswordResetService.ForgotResult forgotPassword(@RequestBody SendCodeRequest request) {
+        return passwordResetService.requestReset(request == null ? null : request.email());
+    }
+
+    // Mo link trong email: kiem tra link con hieu luc
+    @PostMapping("/password/reset/verify")
+    public PasswordResetService.VerifyResult verifyResetToken(@RequestBody ResetTokenRequest request) {
+        return passwordResetService.verify(request == null ? null : request.token());
+    }
+
+    // Buoc 2: dat mat khau moi bang link
+    @PostMapping("/password/reset")
+    public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
+        }
+        passwordResetService.reset(request.token(), request.newPassword());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/login")

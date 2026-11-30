@@ -1,6 +1,7 @@
 export type View =
   | 'landing'
   | 'auth'
+  | 'reset-password'
   | 'onboarding'
   | 'self-rate'
   | 'quiz'

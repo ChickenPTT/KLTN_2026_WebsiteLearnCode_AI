@@ -5,6 +5,7 @@ import com.testModule.TestModule.Model.Role;
 import com.testModule.TestModule.Model.User;
 import com.testModule.TestModule.Repository.ContestAttemptRepository;
 import com.testModule.TestModule.Repository.HistorySubmitRepository;
+import com.testModule.TestModule.Repository.PasswordResetTokenRepository;
 import com.testModule.TestModule.Repository.RefreshTokenRepository;
 import com.testModule.TestModule.Repository.UserRepository;
 import com.testModule.TestModule.Repository.UserSelfAssessmentRepository;
@@ -35,6 +36,7 @@ public class UserManagementService {
     private final UserTopicBandRepository topicBandRepository;
     private final ContestAttemptRepository contestAttemptRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     public UserManagementService(
             UserRepository userRepository,
@@ -43,8 +45,10 @@ public class UserManagementService {
             UserSelfAssessmentRepository selfAssessmentRepository,
             UserTopicBandRepository topicBandRepository,
             ContestAttemptRepository contestAttemptRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            PasswordResetTokenRepository passwordResetTokenRepository
     ) {
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.contestAttemptRepository = contestAttemptRepository;
         this.userRepository = userRepository;
         this.historySubmitRepository = historySubmitRepository;
@@ -142,6 +146,7 @@ public class UserManagementService {
         }
         historySubmitRepository.deleteByStudentId(id);
         refreshTokenRepository.deleteByUserId(id);
+        passwordResetTokenRepository.deleteByUserId(id);
         selfAssessmentRepository.deleteByUserId(id);
         topicBandRepository.deleteByUserId(id);
         // Xoa luot thi (cascade xoa ca tung bai trong luot)

@@ -65,11 +65,11 @@ public class EmailService {
         } catch (RestClientResponseException e) {
             // Brevo tra loi loi (key sai, IP bi chan, nguoi gui chua xac minh...) -> ghi ro vao log de tra cuu
             log.warn("Brevo tu choi gui email toi {}: HTTP {} - {}", to, e.getStatusCode().value(), e.getResponseBodyAsString());
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không gửi được email xác nhận, vui lòng thử lại sau.");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không gửi được email, vui lòng thử lại sau.");
         } catch (RestClientException e) {
             // Khong ket noi duoc toi Brevo (mang, timeout...)
             log.warn("Khong ket noi duoc Brevo khi gui email toi {}: {}", to, e.getMessage());
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không gửi được email xác nhận, vui lòng thử lại sau.");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không gửi được email, vui lòng thử lại sau.");
         }
     }
 }

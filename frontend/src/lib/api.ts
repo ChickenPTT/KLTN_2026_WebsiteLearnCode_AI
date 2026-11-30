@@ -168,7 +168,31 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  /** Quen mat khau buoc 1: gui link dat lai toi email (backend tra ve giong nhau du email co ton tai hay khong) */
+  forgotPassword: (email: string) =>
+    apiFetch<{ resendAfterSeconds: number; expiresInMinutes: number }>('/api/auth/password/forgot', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  /** Mo link trong email: kiem tra link con hieu luc, tra ve email da che bot */
+  verifyResetToken: (token: string) =>
+    apiFetch<{ maskedEmail: string }>('/api/auth/password/reset/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  /** Quen mat khau buoc 2: dat mat khau moi bang link */
+  resetPassword: (token: string, newPassword: string) =>
+    apiFetch<void>('/api/auth/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    }),
 };
+
+/** Lay thong bao loi de hien cho nguoi dung */
+export function errorMessage(err: unknown, fallback = 'Đã có lỗi xảy ra. Vui lòng thử lại.'): string {
+  if (err instanceof ApiError || err instanceof BackendUnavailableError) return err.message;
+  return fallback;
+}
 
 /** 1 chu de tu danh gia; level chu thuong: beginner | basic | intermediate | advanced | expert */
 export interface BackendSelfAssessmentItem {

@@ -47,6 +47,9 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # Quen mat khau: dia chi frontend de tao link trong email. Sua neu URL frontend thuc te khac
+      - key: APP_FRONTEND_URL
+        value: https://kltn-learncode-web.onrender.com
 
   # ---------- Frontend React (file tinh, khong ngu) ----------
   - type: web

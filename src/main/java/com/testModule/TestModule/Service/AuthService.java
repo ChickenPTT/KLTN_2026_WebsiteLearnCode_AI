@@ -62,11 +62,7 @@ public class AuthService {
                 .build();
     }
 
-    /*
-     * Dang nhap bang Google:
-     * FE nhan "credential" (ID token do Google ky) -> gui len day -> kiem tra token that cua Google
-     * va dung app minh -> email da co thi dang nhap, chua co thi tao tai khoan STUDENT moi.
-     */
+
     @Transactional
     public AuthSession loginWithGoogle(String credential) {
         if (googleClientId.isEmpty()) {
@@ -260,7 +256,7 @@ public class AuthService {
         );
     }
 
-    private static String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         if (email == null) {
             return "";
         }
@@ -268,13 +264,13 @@ public class AuthService {
     }
 
 //    Dieu kien cua cac thuoc tinh khi Register
-    private static void validateEmail(String email) {
+    static void validateEmail(String email) {
         if (!EMAIL.matcher(email).matches() || email.length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email không hợp lệ.");
         }
     }
 
-    private static void validatePassword(String password) {
+    static void validatePassword(String password) {
         if (password == null || password.length() < 8 || password.length() > 32) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu phải từ 8 đến 32 ký tự.");
         }

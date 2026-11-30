@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Brand } from '@/components/Brand';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { ForgotPasswordModal } from '@/components/ForgotPasswordModal';
 import { useAuth } from '@/hooks/useAuth';
 import type { AuthMode } from '@/types';
 import type { UserRole } from '@/data/mockAuth';
@@ -57,6 +58,8 @@ export function AuthPage({ onBack, initialMode, onLoginSuccess }: AuthPageProps)
   const [codeRequired, setCodeRequired] = useState(true); // backend tat xac nhan -> false
   const [resendIn, setResendIn] = useState(0);
   const [info, setInfo] = useState<string | null>(null);
+  // Bảng "Quên mật khẩu" (gửi link đặt lại qua email)
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   // Dem nguoc nut "Gui lai ma"
   useEffect(() => {
@@ -357,7 +360,27 @@ export function AuthPage({ onBack, initialMode, onLoginSuccess }: AuthPageProps)
                   : 'Đăng nhập'}{' '}
               <ChevronRight size={17} />
             </button>
+
+            {!isSignup && (
+              <button
+                type="button"
+                className="auth-forgot-link"
+                onClick={() => {
+                  clearError();
+                  setLocalError(null);
+                  setForgotOpen(true);
+                }}
+              >
+                Quên mật khẩu?
+              </button>
+            )}
           </form>
+
+          <ForgotPasswordModal
+            isOpen={forgotOpen}
+            onClose={() => setForgotOpen(false)}
+            initialEmail={email.trim()}
+          />
 
           <p className="auth-switch">
             {isSignup ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}
