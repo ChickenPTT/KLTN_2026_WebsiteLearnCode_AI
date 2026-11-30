@@ -100,7 +100,7 @@ public class PasswordResetService {
         token.setExpiresAt(Instant.now().plus(TTL));
         tokenRepository.save(token);
 
-        String link = frontendUrl + "/#reset-password?token=" + raw;
+        String link = frontendUrl + "/reset-password?token=" + raw;
         // Gui loi -> exception -> rollback, khong luu link
         emailService.send(user.getEmail(), "Đặt lại mật khẩu Mnemonic", buildEmail(user.getFullName(), link));
         log.info("Da gui link dat lai mat khau cho user id={}", user.getId());

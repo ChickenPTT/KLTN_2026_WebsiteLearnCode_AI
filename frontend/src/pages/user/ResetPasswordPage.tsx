@@ -12,8 +12,10 @@ interface ResetPasswordPageProps {
   onResetDone?: () => Promise<void> | void;
 }
 
-/** Lấy token từ link trong email: .../#reset-password?token=xxx */
+/** Lấy token từ link trong email: .../reset-password?token=xxx (link cũ dạng #reset-password?token=xxx vẫn đọc được) */
 function readTokenFromUrl(): string {
+  const fromQuery = new URLSearchParams(window.location.search).get('token');
+  if (fromQuery) return fromQuery;
   const hash = window.location.hash;
   const q = hash.indexOf('?');
   if (q < 0) return '';
@@ -39,7 +41,7 @@ export function ResetPasswordPage({ onBack, onGoLogin, onResetDone }: ResetPassw
 
   useEffect(() => {
     // Xóa token khỏi thanh địa chỉ để không lưu lại trong lịch sử trình duyệt
-    window.history.replaceState(window.history.state, '', '#reset-password');
+    window.history.replaceState(window.history.state, '', '/reset-password');
     if (!token) return;
     let cancelled = false;
     authApi

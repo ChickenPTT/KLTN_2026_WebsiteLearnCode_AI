@@ -14,6 +14,7 @@ import { initTheme } from '@/lib/theme';
 import { isMultiDeck } from '@/lib/flashcardDeckIds';
 import { getCachedPublishedProblems } from '@/hooks/usePublishedProblems';
 import { AccessDeniedPage } from '@/pages/user/AccessDeniedPage';
+import { buildPath, currentPath, parseLegacyHash, parseLocation } from '@/lib/routes';
 
 const VIEW_KEY = 'current_view';
 const CONTEST_ATTEMPT_KEY = 'contest_attempt_id';
@@ -111,87 +112,7 @@ function checkRouteAccess(
   return { allowed: true, view: targetView };
 }
 
-// ── BROWSER HISTORY & HASH ROUTING HELPERS ──
-function buildHash(
-  v: View,
-  params?: {
-    problemId?: string;
-    topicSlug?: string;
-    authMode?: AuthMode;
-    adminTab?: AdminTab;
-    leagueSub?: LeagueSubTab;
-    seasonMode?: 'none' | 'edit' | 'view';
-    seasonId?: string;
-    flashcardSetId?: string;
-  },
-): string {
-  if (v === 'forbidden') return '#forbidden';
-  let hash = `#${v}`;
-  const queryParts: string[] = [];
-  if (v === 'topic-detail') {
-    if (params?.topicSlug) queryParts.push(`topic=${encodeURIComponent(params.topicSlug)}`);
-  } else if (v === 'practice') {
-    if (params?.problemId) queryParts.push(`problem=${encodeURIComponent(params.problemId)}`);
-    if (params?.topicSlug) queryParts.push(`topic=${encodeURIComponent(params.topicSlug)}`);
-  } else if (v === 'auth') {
-    if (params?.authMode) queryParts.push(`mode=${encodeURIComponent(params.authMode)}`);
-  } else if (v === 'admin') {
-    if (params?.adminTab) queryParts.push(`tab=${encodeURIComponent(params.adminTab)}`);
-    if (params?.adminTab === 'league') {
-      if (params?.leagueSub && params.leagueSub !== 'overview') {
-        queryParts.push(`sub=${encodeURIComponent(params.leagueSub)}`);
-      }
-      if (params?.seasonMode && params.seasonMode !== 'none') {
-        queryParts.push(`mode=${encodeURIComponent(params.seasonMode)}`);
-      }
-      if (params?.seasonId) {
-        queryParts.push(`season=${encodeURIComponent(params.seasonId)}`);
-      }
-    }
-  } else if (v === 'flashcard-detail' || v === 'flashcard-match') {
-    if (params?.flashcardSetId) queryParts.push(`set=${encodeURIComponent(params.flashcardSetId)}`);
-  }
-  if (queryParts.length > 0) hash += `?${queryParts.join('&')}`;
-  return hash;
-}
-
-function parseHash(hashStr: string): {
-  view: View;
-  problemId?: string;
-  topicSlug?: string;
-  authMode?: AuthMode;
-  adminTab?: AdminTab;
-  leagueSub?: LeagueSubTab;
-  seasonMode?: 'edit' | 'view';
-  seasonId?: string;
-  flashcardSetId?: string;
-} {
-  const clean = hashStr.startsWith('#') ? hashStr.slice(1) : hashStr;
-  if (!clean) return { view: 'landing' };
-
-  const [viewPart, queryPart] = clean.split('?');
-  const view = (viewPart || 'landing') as View;
-
-  const params: Record<string, string> = {};
-  if (queryPart) {
-    queryPart.split('&').forEach((pair) => {
-      const [k, val] = pair.split('=');
-      if (k && val) params[k] = decodeURIComponent(val);
-    });
-  }
-
-  return {
-    view,
-    problemId: params.problem,
-    topicSlug: params.topic,
-    authMode: view === 'auth' ? (params.mode as AuthMode) : undefined,
-    adminTab: params.tab as AdminTab,
-    leagueSub: (params.sub as LeagueSubTab) || (params.tab === 'league' ? 'overview' : undefined),
-    seasonMode: view === 'admin' && (params.mode === 'edit' || params.mode === 'view') ? params.mode : undefined,
-    seasonId: params.season,
-    flashcardSetId: params.set,
-  };
-}
+// Quy tắc địa chỉ (URL) của từng trang nằm trong src/lib/routes.ts
 
 /**
  * Chu de tu URL: uu tien TOPIC_INFOS (co icon/mo ta), chu de la do giang vien tao (vd. "basic")
@@ -246,8 +167,8 @@ function getInitialNavigationState(): {
     // yêu cầu; guard chạy lại một lần sau khi khôi phục phiên xong (xem effect "POST-RESTORE ROUTE GUARD").
     // Trước đây đọc sessionStorage 'auth_user' (không còn nơi nào ghi) -> F5 luôn bị coi là chưa đăng nhập.
 
-    // 1. Check URL hash first
-    const hashData = parseHash(window.location.hash);
+    // 1. Đọc địa chỉ hiện tại (/practice/two-sum, /admin/users...; link cũ dạng #... vẫn đọc được)
+    const hashData = parseLocation(window.location);
     if (hashData.view && hashData.view !== 'landing') {
       view = hashData.view;
 
@@ -367,7 +288,7 @@ function App() {
     const activeProblemId = params?.problemId ?? selectedProblemId;
     const activeTopic = params?.topic ?? selectedTopic;
 
-    const hashStr = buildHash(effectiveView, {
+    const hashStr = buildPath(effectiveView, {
       problemId: activeProblemId,
       topicSlug: activeTopic?.slug,
       authMode: effectiveAuthMode,
@@ -397,7 +318,7 @@ function App() {
       if (options?.replace || !guard.allowed) {
         window.history.replaceState(stateObj, '', hashStr);
       } else {
-        if (window.location.hash !== hashStr) {
+        if (currentPath() !== hashStr || window.location.hash) {
           window.history.pushState(stateObj, '', hashStr);
         } else {
           window.history.replaceState(stateObj, '', hashStr);
@@ -412,7 +333,7 @@ function App() {
 
   // ── POPSTATE LISTENER FOR ALL VIEWS & SUB-TAB NAVIGATION ──
   useEffect(() => {
-    const activeHash = buildHash(view, {
+    const activeHash = buildPath(view, {
       problemId: selectedProblemId,
       topicSlug: selectedTopic?.slug,
       authMode,
@@ -435,8 +356,8 @@ function App() {
       flashcardSetId: selectedFlashcardSetId,
     };
 
-    // Ensure initial entry in browser history stack is populated
-    if (!window.history.state || !window.history.state.view) {
+    // Lần đầu vào trang (hoặc link cũ còn dấu #): ghi state + đổi thanh địa chỉ sang dạng chuẩn
+    if (!window.history.state?.view || parseLegacyHash(window.location.hash)) {
       window.history.replaceState(activeState, '', activeHash);
     }
 
@@ -469,8 +390,8 @@ function App() {
         if (state.seasonId) targetSeasonId = state.seasonId;
         if (state.flashcardSetId) targetFlashcardSetId = state.flashcardSetId;
       } else {
-        // Fallback: parse window.location.hash if state is empty
-        const parsed = parseHash(window.location.hash);
+        // Không có state (vd. bấm link "#topics" cũ, gõ tay địa chỉ) -> đọc từ địa chỉ
+        const parsed = parseLocation(window.location);
         targetView = parsed.view;
         if (parsed.problemId) {
           targetProblemId = parsed.problemId;
@@ -496,7 +417,7 @@ function App() {
         if (guard.redirectAfterLogin) {
           sessionStorage.setItem('redirect_after_login', guard.redirectAfterLogin);
         }
-        const safeHash = buildHash(targetView, { authMode: targetAuthMode });
+        const safeHash = buildPath(targetView, { authMode: targetAuthMode });
         window.history.replaceState({ view: targetView, authMode: targetAuthMode }, '', safeHash);
       }
 
@@ -666,6 +587,7 @@ function App() {
       <AuthPage
         onBack={goLanding}
         initialMode={authMode}
+        onModeChange={(m) => nav('auth', { authMode: m }, { replace: true })}
         onLoginSuccess={(isNewUser?: boolean, role?: UserRole) => {
           const redirectTarget = sessionStorage.getItem('redirect_after_login') as View | null;
           sessionStorage.removeItem('redirect_after_login');

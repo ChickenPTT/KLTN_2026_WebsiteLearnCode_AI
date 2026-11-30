@@ -22,9 +22,11 @@ interface AuthPageProps {
   onBack: () => void;
   initialMode: AuthMode;
   onLoginSuccess?: (isNewUser?: boolean, role?: UserRole) => void;
+  /** Đổi qua lại Đăng nhập / Đăng ký -> App cập nhật địa chỉ /login hoặc /register */
+  onModeChange?: (mode: AuthMode) => void;
 }
 
-export function AuthPage({ onBack, initialMode, onLoginSuccess }: AuthPageProps) {
+export function AuthPage({ onBack, initialMode, onLoginSuccess, onModeChange }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -83,6 +85,7 @@ export function AuthPage({ onBack, initialMode, onLoginSuccess }: AuthPageProps)
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
+    onModeChange?.(next);
     setName('');
     setEmail('');
     setPassword('');
