@@ -11,7 +11,9 @@ import {
   Maximize,
   RotateCcw,
 } from 'lucide-react';
-import { ALL_FLASHCARD_SETS, markSetCompleted, type FlashcardMockSet } from '@/data/flashcardMockData';
+import { useAuth } from '@/hooks/useAuth';
+import { LoginModal } from '@/components/LoginModal';
+import { flashcardApi, type BackendFlashcardDeck, type BackendFlashcardTerm } from '@/lib/api';
 
 interface FlashcardDetailPageProps {
   setId: string;
@@ -118,6 +120,10 @@ function ProgressDonut({
   );
 }
 
+function backendTermToCard(term: BackendFlashcardTerm): FlashcardItem {
+  return { id: String(term.id), term: term.term, definition: term.definition };
+}
+
 export function FlashcardDetailPage({
   setId,
   onBack,
@@ -133,7 +139,40 @@ export function FlashcardDetailPage({
   onLoggedOut,
   onGoMatch,
 }: FlashcardDetailPageProps) {
-  const set: FlashcardMockSet | undefined = ALL_FLASHCARD_SETS.find((s) => s.id === setId);
+  const { user } = useAuth();
+  const isLoggedIn = !!user;
+
+  const [deck, setDeck] = useState<BackendFlashcardDeck | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
+  // Tải chi tiết deck từ backend và tăng viewCount
+  useEffect(() => {
+    const backendId = Number(setId);
+    if (!backendId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    flashcardApi.getDeck(backendId)
+      .then(d => {
+        if (!cancelled) { setDeck(d); setLoading(false); }
+        // Tăng viewCount (fire-and-forget)
+        flashcardApi.incrementView(backendId).catch(() => {});
+      })
+      .catch(() => {
+        if (!cancelled) { setDeck(null); setLoading(false); }
+      });
+    return () => { cancelled = true; };
+  }, [setId]);
+
+  // useMemo theo deck: nếu tạo object mới mỗi render thì initialCards đổi liên tục -> effect bên dưới
+  // reset isFlipped/currentIndex sau mỗi click (lỗi không lật được thẻ, nút X / ✓ không chạy)
+  const set: { id: string; title: string; subtitle: string; cards: FlashcardItem[] } | undefined = useMemo(
+    () => (deck ? { id: String(deck.id), title: deck.name, subtitle: deck.description ?? '', cards: deck.terms.map(backendTermToCard) } : undefined),
+    [deck],
+  );
 
   const initialCards: FlashcardItem[] = useMemo(() => {
     if (set && set.cards && set.cards.length > 0) return set.cards;
@@ -164,21 +203,29 @@ export function FlashcardDetailPage({
     setIsCompleted(false);
   }, [initialCards]);
 
-  // Mark set as completed in library
+  // Học xong -> lưu tiến độ lên backend để hiện ở "Thư viện của bạn" (chưa đăng nhập thì bỏ qua lỗi 401)
   useEffect(() => {
-    if (isCompleted && set) {
-      markSetCompleted(set.id, knownCardIds.size, initialCards.length);
+    if (isCompleted && deck) {
+      flashcardApi.saveStudyProgress(deck.id, knownCardIds.size, activeCards.length).catch(() => {});
     }
-  }, [isCompleted, set, knownCardIds.size, initialCards.length]);
+  }, [isCompleted, deck]);
 
   const currentCard = activeCards[currentIndex] || activeCards[0] || initialCards[0];
 
   const flipCard = useCallback(() => {
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
     setIsFlipped((prev) => !prev);
-  }, []);
+  }, [isLoggedIn]);
 
   // Đánh dấu X: Chưa thuộc (Cần học lại)
   const handleMarkLearning = useCallback(() => {
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
     if (!currentCard) return;
     setLearningCardIds((prev) => new Set(prev).add(currentCard.id));
     setKnownCardIds((prev) => {
@@ -197,6 +244,10 @@ export function FlashcardDetailPage({
 
   // Đánh dấu ✓: Đã thuộc (Đã biết)
   const handleMarkKnown = useCallback(() => {
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
     if (!currentCard) return;
     setKnownCardIds((prev) => new Set(prev).add(currentCard.id));
     setLearningCardIds((prev) => {
@@ -285,6 +336,47 @@ export function FlashcardDetailPage({
       document.exitFullscreen().catch(() => {});
     }
   };
+
+  if (!currentCard && !loading) {
+    return (
+      <div className="page-shell">
+        <Header
+          activeView="flashcard-detail"
+          onGoLanding={onGoLanding}
+          onGoTopics={onGoTopics}
+          onGoProfile={onGoProfile}
+          onGoProgress={onGoProgress}
+          onGoHistory={onGoHistory}
+          onGoAdmin={onGoAdmin}
+          onGoSettings={onGoSettings}
+          onGoLeague={onGoLeague}
+          onLoggedOut={onLoggedOut}
+        />
+        <main style={{ padding: '40px', textAlign: 'center' }}>
+          <h2>Bộ flashcard này chưa có từ vựng</h2>
+          <p style={{ color: '#64748b', marginTop: '8px' }}>
+            Vui lòng quay lại và chọn bộ flashcard khác.
+          </p>
+          <button onClick={onBack} className="secondary-button" style={{ marginTop: '16px' }}>
+            Quay lại
+          </button>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="page-shell">
+        <Header activeView="flashcard-detail" />
+        <main style={{ padding: '40px', textAlign: 'center' }}>
+          <h2>Đang tải...</h2>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!set) {
     return (
@@ -667,6 +759,17 @@ export function FlashcardDetailPage({
       </main>
 
       <Footer />
+
+      {/* ── Modal yêu cầu đăng nhập ── */}
+      <LoginModal
+        isOpen={showLoginModal}
+        actionLabel="Học flashcard"
+        onLogin={(mode) => {
+          setShowLoginModal(false);
+          onAuth?.(mode);
+        }}
+        onClose={() => setShowLoginModal(false)}
+      />
     </div>
   );
 }

@@ -69,25 +69,25 @@ export function AdminTemplateDetailModal({
             padding: '14px 16px',
             marginBottom: '20px'
           }}>
-            <h4 className="tpl-detail-heading" style={{ margin: '0 0 10px', color: '#60a5fa', fontSize: '13px' }}>
+            <h4 className="tpl-detail-heading" style={{ margin: '0 0 10px', color: '#3b82f6', fontSize: '13px' }}>
               Ràng buộc sinh dữ liệu ngẫu nhiên (Random Constraints)
             </h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-              <div style={{ background: 'rgba(0,0,0,0.2)', padding: '8px 10px', borderRadius: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block' }}>Số lượng tối thiểu</span>
-                <strong style={{ fontSize: '13px', color: '#e2e8f0' }}>{template.minLength ?? 'Chưa đặt'}</strong>
+              <div style={{ background: 'var(--surface-inset)', border: '1px solid var(--border-divider)', padding: '8px 10px', borderRadius: '8px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block' }}>Số lượng tối thiểu</span>
+                <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{template.minLength ?? 'Chưa đặt'}</strong>
               </div>
-              <div style={{ background: 'rgba(0,0,0,0.2)', padding: '8px 10px', borderRadius: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block' }}>Số lượng tối đa</span>
-                <strong style={{ fontSize: '13px', color: '#e2e8f0' }}>{template.maxLength ?? 'Chưa đặt'}</strong>
+              <div style={{ background: 'var(--surface-inset)', border: '1px solid var(--border-divider)', padding: '8px 10px', borderRadius: '8px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block' }}>Số lượng tối đa</span>
+                <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{template.maxLength ?? 'Chưa đặt'}</strong>
               </div>
-              <div style={{ background: 'rgba(0,0,0,0.2)', padding: '8px 10px', borderRadius: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block' }}>Giá trị nhỏ nhất</span>
-                <strong style={{ fontSize: '13px', color: '#e2e8f0' }}>{template.minValue ?? 'Chưa đặt'}</strong>
+              <div style={{ background: 'var(--surface-inset)', border: '1px solid var(--border-divider)', padding: '8px 10px', borderRadius: '8px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block' }}>Giá trị nhỏ nhất</span>
+                <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{template.minValue ?? 'Chưa đặt'}</strong>
               </div>
-              <div style={{ background: 'rgba(0,0,0,0.2)', padding: '8px 10px', borderRadius: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block' }}>Giá trị lớn nhất</span>
-                <strong style={{ fontSize: '13px', color: '#e2e8f0' }}>{template.maxValue ?? 'Chưa đặt'}</strong>
+              <div style={{ background: 'var(--surface-inset)', border: '1px solid var(--border-divider)', padding: '8px 10px', borderRadius: '8px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block' }}>Giá trị lớn nhất</span>
+                <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{template.maxValue ?? 'Chưa đặt'}</strong>
               </div>
             </div>
           </div>
@@ -96,7 +96,7 @@ export function AdminTemplateDetailModal({
         {/* Starter Code Block */}
         <div className="history-code-block" style={{ marginBottom: '24px', padding: '16px' }}>
           <h4 className="tpl-detail-heading" style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Code2 size={16} style={{ color: '#5e8dfa' }} /> Mã khởi tạo mẫu (Starter Code)
+            <Code2 size={16} style={{ color: '#5e8dfa' }} /> Mã thực thi bài tập
           </h4>
           <pre className="gen-code-preview" style={{ padding: '14px', borderRadius: '8px', overflowX: 'auto' }}>
             <code>{template.starterCode}</code>

@@ -25,18 +25,20 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  type PracticeProblem,
   type TopicInfo,
   type AuthMode,
   type SkillLevel,
-  type TopicScore,
   LEVEL_COLORS,
   LEVEL_LABELS,
   LEVEL_ORDER,
 } from '@/types';
-import { getPublishedProblems, normalizeDifficulty } from '@/lib/problemService';
-import { MOCK_SUBMISSIONS } from '@/data/userMockData';
+import { useAuth } from '@/hooks/useAuth';
+import { usePublishedProblems } from '@/hooks/usePublishedProblems';
+import { useSubmissionStatus } from '@/hooks/useSubmissionStatus';
+import { sameTopic } from '@/lib/problemsApi';
+import { normalizeDifficulty } from '@/lib/difficulty';
 import { Pagination } from '@/components/Pagination';
+import { LoginModal } from '@/components/LoginModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Header } from '@/layout/Header';
 import { Footer } from '@/layout/Footer';
@@ -83,13 +85,6 @@ interface TopicDetailPageProps {
   onGoFlashcardLibrary?: () => void;
 }
 
-// Helper to get exact practice problems for a topic
-function getTopicProblems(topic: TopicInfo): PracticeProblem[] {
-  return getPublishedProblems().filter(
-    (p) => p.topic.toLowerCase() === topic.name.toLowerCase() && p.isPublic !== false
-  );
-}
-
 export function TopicDetailPage({
   topic,
   onBack,
@@ -106,39 +101,46 @@ export function TopicDetailPage({
   onGoFlashcards,
   onGoFlashcardLibrary,
 }: TopicDetailPageProps) {
+  const { user } = useAuth();
+  const isLoggedIn = !!user;
+
   const [search, setSearch] = useState('');
   const [diffFilter, setDiffFilter] = useState<'all' | SkillLevel>('all');
   const [sortOrder, setSortOrder] = useState<'default' | 'name' | 'diff-asc' | 'diff-desc'>('default');
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [problemVersion, setProblemVersion] = useState(0);
+  const [showLoginModal, setShowLoginModal] = useState(false);
 
-  const userAssessedScores: TopicScore[] = useMemo(() => {
-    try {
-      const stored = localStorage.getItem('user_assessment_scores');
-      if (stored) return JSON.parse(stored);
-    } catch {
-      // ignore
-    }
-    return [];
-  }, []);
-
-  const userTopicLevel: SkillLevel | undefined = useMemo(() => {
-    const found = userAssessedScores.find(
-      (s) => s.topic.toLowerCase() === topic.name.toLowerCase()
-    );
-    return found?.level;
-  }, [userAssessedScores, topic]);
-
+  // Trinh do tu danh gia cua hoc vien cho chu de nay (lay tu backend, khong doc localStorage)
+  const { getSelfAssessment } = useAuth();
+  const [userTopicLevel, setUserTopicLevel] = useState<SkillLevel | undefined>(undefined);
   useEffect(() => {
-    const handleUpdate = () => setProblemVersion((v) => v + 1);
-    window.addEventListener('problems_updated', handleUpdate);
-    return () => window.removeEventListener('problems_updated', handleUpdate);
-  }, []);
+    let cancelled = false;
+    getSelfAssessment()
+      .then((scores) => {
+        if (!cancelled) setUserTopicLevel(scores.find((s) => sameTopic(s.topic, topic.name))?.level);
+      })
+      .catch(() => {
+        if (!cancelled) setUserTopicLevel(undefined);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [getSelfAssessment, topic.name]);
 
   const TopicIcon = ICON_MAP[topic.icon] ?? Code2;
 
-  const allProblems = useMemo(() => getTopicProblems(topic), [topic, problemVersion]);
+  const { problems, loading, error, reload } = usePublishedProblems();
+  const submissionMap = useSubmissionStatus();
+  const allProblems = useMemo(() => problems.filter((p) => sameTopic(p.topic, topic.name)), [problems, topic]);
+  // Dem tu du lieu that (topic co the duoc khoi phuc tu URL voi so lieu mau)
+  const difficultyCounts = useMemo(() => {
+    const counts: Record<SkillLevel, number> = { beginner: 0, basic: 0, intermediate: 0, advanced: 0, expert: 0 };
+    allProblems.forEach((p) => {
+      counts[p.difficulty] += 1;
+    });
+    return counts;
+  }, [allProblems]);
 
   // Filtering & Sorting
   const filteredProblems = useMemo(() => {
@@ -169,15 +171,6 @@ export function TopicDetailPage({
     const start = (safeCurrentPage - 1) * pageSize;
     return filteredProblems.slice(start, start + pageSize);
   }, [filteredProblems, safeCurrentPage, pageSize]);
-
-  // Submission status mapping
-  const submissionMap = useMemo(() => {
-    const map = new Map<string, 'passed' | 'failed'>();
-    MOCK_SUBMISSIONS.forEach((sub) => {
-      map.set(sub.problem.toLowerCase(), sub.status);
-    });
-    return map;
-  }, []);
 
   const handlePageChange = (page: number) => {
     if (page >= 1 && page <= totalPages) {
@@ -227,10 +220,10 @@ export function TopicDetailPage({
             <p>{topic.description}</p>
             <div className="topic-detail-stats-pills">
               <span className="stat-pill total">
-                <Code2 size={14} /> {topic.problemCount} bài tập
+                <Code2 size={14} /> {allProblems.length} bài tập
               </span>
               {(['beginner', 'basic', 'intermediate', 'advanced', 'expert'] as SkillLevel[]).map((lvl) => {
-                const count = topic.difficulties?.[lvl] ?? 0;
+                const count = difficultyCounts[lvl];
                 if (count === 0) return null;
                 return (
                   <span
@@ -334,7 +327,7 @@ export function TopicDetailPage({
             <select
               className="topic-sort-select"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as any)}
+              onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
             >
               <option value="default">Sắp xếp: Mặc định</option>
               <option value="name">Tên bài A-Z</option>
@@ -346,7 +339,25 @@ export function TopicDetailPage({
 
         {/* Problem Grid */}
         <div className="topic-problems-container">
-          {paginatedProblems.length === 0 ? (
+          {loading ? (
+            <div className="empty-problems-state">
+              <Clock size={40} strokeWidth={1.2} />
+              <h3>Đang tải bài tập...</h3>
+            </div>
+          ) : error ? (
+            <div className="empty-problems-state">
+              <Code2 size={40} strokeWidth={1.2} />
+              <h3>Không tải được bài tập</h3>
+              <p>{error}</p>
+              <button className="assessment-ghost" onClick={reload}>Thử lại</button>
+            </div>
+          ) : allProblems.length === 0 ? (
+            <div className="empty-problems-state">
+              <Code2 size={40} strokeWidth={1.2} />
+              <h3>Chưa có bài tập nào cho chủ đề này</h3>
+              <p>Giảng viên chưa xuất bản bài tập thuộc chủ đề {topic.name}.</p>
+            </div>
+          ) : paginatedProblems.length === 0 ? (
             <div className="empty-problems-state">
               <Code2 size={40} strokeWidth={1.2} />
               <h3>Không tìm thấy bài tập phù hợp</h3>
@@ -355,16 +366,7 @@ export function TopicDetailPage({
           ) : (
             <div className="topic-problems-grid">
               {paginatedProblems.map((p) => {
-                const subStatus =
-                  submissionMap.get(p.title.toLowerCase()) ||
-                  (p.id === 'two-sum' ||
-                  p.id === 'valid-parentheses' ||
-                  p.id === 'reverse-linked-list' ||
-                  p.id === 'best-time-to-buy-stock'
-                    ? 'passed'
-                    : p.id === 'binary-search'
-                    ? 'failed'
-                    : undefined);
+                const subStatus = submissionMap.get(p.id);
 
                 return (
                   <article
@@ -406,7 +408,13 @@ export function TopicDetailPage({
                         className={`assessment-primary problem-action-btn ${
                           subStatus === 'passed' ? 'btn-passed' : ''
                         }`}
-                        onClick={() => onGoPractice(p.id)}
+                        onClick={() => {
+                          if (!isLoggedIn) {
+                            setShowLoginModal(true);
+                            return;
+                          }
+                          onGoPractice(p.id);
+                        }}
                       >
                         {subStatus === 'passed' ? (
                           <>
@@ -451,6 +459,17 @@ export function TopicDetailPage({
       </main>
 
       <Footer />
+
+      {/* ── Modal yêu cầu đăng nhập ── */}
+      <LoginModal
+        isOpen={showLoginModal}
+        actionLabel="Luyện bài"
+        onLogin={(mode) => {
+          setShowLoginModal(false);
+          onGoAuth(mode);
+        }}
+        onClose={() => setShowLoginModal(false)}
+      />
     </div>
   );
 }

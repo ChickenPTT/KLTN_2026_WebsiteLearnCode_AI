@@ -45,6 +45,11 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 interface AdminTemplatesTabProps {
   templates: SampleTemplate[];
+  loading?: boolean;
+  error?: string | null;
+  onReload?: () => void;
+  topicsList: TopicInfo[];
+  onRemoveTopic?: (topicName: string) => void;
   onOpenAddTplModal: () => void;
   onOpenImportExcelModal: () => void;
   onOpenDetailModal: (tpl: SampleTemplate) => void;
@@ -54,6 +59,11 @@ interface AdminTemplatesTabProps {
 
 export function AdminTemplatesTab({
   templates,
+  loading = false,
+  error = null,
+  onReload,
+  topicsList,
+  onRemoveTopic,
   onOpenAddTplModal,
   onOpenImportExcelModal,
   onOpenDetailModal,
@@ -62,9 +72,6 @@ export function AdminTemplatesTab({
 }: AdminTemplatesTabProps) {
   // Navigation & Selected Topic State
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
-
-  // Topic Management State
-  const [topicsList, setTopicsList] = useState<TopicInfo[]>(TOPIC_INFOS);
 
   // Confirmation Modals State
   const [deletingTopic, setDeletingTopic] = useState<string | null>(null);
@@ -111,7 +118,7 @@ export function AdminTemplatesTab({
   // Handle Delete Topic
   const handleConfirmDeleteTopic = () => {
     if (!deletingTopic) return;
-    setTopicsList((prev) => prev.filter((t) => t.name !== deletingTopic));
+    onRemoveTopic?.(deletingTopic);
     if (selectedTopic === deletingTopic) {
       setSelectedTopic(null);
     }
@@ -122,6 +129,46 @@ export function AdminTemplatesTab({
 
   return (
     <div className="admin-tab-content">
+      {/* Loading State */}
+      {loading && (
+        <div style={{ textAlign: 'center', padding: '40px', color: '#7d8599' }}>
+          <p>Đang tải danh sách Template...</p>
+        </div>
+      )}
+
+      {/* Error State */}
+      {error && !loading && (
+        <div style={{
+          background: 'rgba(239,68,68,0.1)',
+          border: '1px solid rgba(239,68,68,0.3)',
+          borderRadius: '12px',
+          padding: '16px',
+          marginBottom: '20px',
+          color: '#f87171',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
+          <span>{error}</span>
+          {onReload && (
+            <button
+              onClick={onReload}
+              style={{
+                background: 'rgba(239,68,68,0.2)',
+                border: '1px solid rgba(239,68,68,0.4)',
+                color: '#f87171',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                fontSize: '13px'
+              }}
+            >
+              Thử lại
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 1. Delete Topic Confirmation Modal */}
       {deletingTopic && (
         <div className="dialog-overlay" onClick={() => setDeletingTopic(null)}>

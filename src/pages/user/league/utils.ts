@@ -4,6 +4,23 @@ export function formatNumber(n: number): string {
   return n.toLocaleString('vi-VN');
 }
 
+/** 95 -> "1 giờ 35 phút", 40 -> "40 phút" */
+export function formatDuration(totalMinutes: number): string {
+  const m = Math.max(0, Math.round(totalMinutes));
+  const hours = Math.floor(m / 60);
+  const minutes = m % 60;
+  if (hours === 0) return `${minutes} phút`;
+  return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`;
+}
+
+/**
+ * Tổng thời gian làm bài của học viên (phút).
+ * Dữ liệu cũ đã lưu trong localStorage chưa có trường này -> ước lượng ~20 phút / bài hoàn thành.
+ */
+export function getPlayerTimeMinutes(p: { totalTimeMinutes?: number; completed: number }): number {
+  return p.totalTimeMinutes ?? p.completed * 20;
+}
+
 export function formatDateShort(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });

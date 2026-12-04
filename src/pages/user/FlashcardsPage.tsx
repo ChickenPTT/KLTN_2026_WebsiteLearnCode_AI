@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Header } from '@/layout/Header';
 import { Footer } from '@/layout/Footer';
-import type { AuthMode, FlashcardItem } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
+import { LoginModal } from '@/components/LoginModal';
+import type { AuthMode } from '@/types';
 import {
   BookOpen,
   Search,
@@ -16,21 +18,28 @@ import {
   Pencil,
   Trash2,
   Library,
-  Shuffle,
-  X,
-  AlertCircle,
-  Check,
 } from 'lucide-react';
 import {
-  MOCK_FLASHCARD_SETS,
-  MOCK_USER_FLASHCARD_SETS,
-  deleteFlashcardSet,
-  getCompletedFlashcardSets,
-  combineAndShuffleFlashcards,
-  type FlashcardMockSet,
-  type CompletedFlashcardSet,
-  type CardIcon,
-} from '@/data/flashcardMockData';
+  flashcardApi,
+  type BackendFlashcardDeck,
+} from '@/lib/api';
+import type { CardIcon } from '@/data/flashcardMockData';
+
+/** Bridge type: backend deck + UI-only fields */
+interface FlashcardDisplaySet {
+  id: string;
+  backendId: number;
+  title: string;
+  subtitle: string;
+  wordCount: number;
+  viewCount: number;
+  authorName: string;
+  iconName: CardIcon;
+  iconBg: string;
+  iconColor: string;
+  isPublic?: boolean;
+  authorRole?: 'admin' | 'teacher' | 'student';
+}
 
 interface FlashcardsPageProps {
   onBack: () => void;
@@ -49,7 +58,6 @@ interface FlashcardsPageProps {
   onGoLeague?: () => void;
   onLoggedOut?: () => void;
   onSelectSet: (setId: string) => void;
-  onStartMultiSetPractice?: (cards: FlashcardItem[], title: string) => void;
   initialTab?: Tab;
 }
 
@@ -63,6 +71,34 @@ const ICON_MAP: Record<CardIcon, React.ElementType> = {
 };
 
 export type Tab = 'explore' | 'my-sets' | 'learning';
+
+// Icon presets cho deck backend (vì backend không lưu icon)
+const ICON_PRESETS: { icon: CardIcon; bg: string; color: string }[] = [
+  { icon: 'Binary', bg: '#EEF2FF', color: '#4F46E5' },
+  { icon: 'Database', bg: '#ECFDF5', color: '#059669' },
+  { icon: 'Cpu', bg: '#FFF7ED', color: '#EA580C' },
+  { icon: 'Code2', bg: '#EFF6FF', color: '#2563EB' },
+  { icon: 'BrainCircuit', bg: '#FDF4FF', color: '#9333EA' },
+  { icon: 'Globe', bg: '#F0FDF4', color: '#16A34A' },
+];
+
+function backendDeckToDisplay(deck: BackendFlashcardDeck, index: number): FlashcardDisplaySet {
+  const preset = ICON_PRESETS[index % ICON_PRESETS.length];
+  return {
+    id: String(deck.id),
+    backendId: deck.id,
+    title: deck.name,
+    subtitle: deck.description ?? 'Bộ flashcard',
+    wordCount: deck.terms?.length ?? 0,
+    viewCount: 0,
+    authorName: 'Hệ thống',
+    iconName: preset.icon,
+    iconBg: preset.bg,
+    iconColor: preset.color,
+    isPublic: true,
+    authorRole: 'admin' as const,
+  };
+}
 
 export function FlashcardsPage({
   onAuth,
@@ -80,74 +116,68 @@ export function FlashcardsPage({
   onGoLeague,
   onLoggedOut,
   onSelectSet,
-  onStartMultiSetPractice,
   initialTab = 'explore',
 }: FlashcardsPageProps) {
+  const { user } = useAuth();
+  const isLoggedIn = !!user;
+
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
-  const [userSets, setUserSets] = useState<FlashcardMockSet[]>([...MOCK_USER_FLASHCARD_SETS]);
+  const [allDecks, setAllDecks] = useState<FlashcardDisplaySet[]>([]);
+  // Bộ thẻ do chính user tạo — tải riêng từ /mine, không lẫn với bộ thẻ khám phá
+  const [myDecks, setMyDecks] = useState<FlashcardDisplaySet[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Modal ôn luyện ngẫu nhiên từ nhiều bộ hoàn thành
-  const [isRandomModalOpen, setIsRandomModalOpen] = useState(false);
-  const [completedSets, setCompletedSets] = useState<CompletedFlashcardSet[]>([]);
-  const [selectedSetIds, setSelectedSetIds] = useState<string[]>([]);
-  const [randomModalError, setRandomModalError] = useState<string | null>(null);
-
-  const handleOpenRandomModal = () => {
-    const list = getCompletedFlashcardSets();
-    setCompletedSets(list);
-    setSelectedSetIds([]);
-    setRandomModalError(null);
-    setIsRandomModalOpen(true);
-  };
-
-  const handleToggleSelectSet = (id: string) => {
-    setSelectedSetIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= 3) {
-        return prev; // Đã chọn tối đa 3 bộ, không thể chọn bộ thứ 4
-      }
-      return [...prev, id];
-    });
-  };
-
-  const handleStartRandomPractice = () => {
-    if (selectedSetIds.length === 0) return;
-    const chosen = completedSets.filter((s) => selectedSetIds.includes(s.id));
-    const combinedCards = combineAndShuffleFlashcards(chosen);
-
-    if (combinedCards.length === 0) {
-      setRandomModalError('Các bộ đã chọn không có từ vựng hợp lệ để ôn luyện.');
-      return;
-    }
-
-    setIsRandomModalOpen(false);
-    onStartMultiSetPractice?.(
-      combinedCards,
-      `Ôn luyện ngẫu nhiên (${chosen.length} bộ, ${combinedCards.length} từ)`
-    );
-  };
-
-  // Luôn đồng bộ danh sách bộ thẻ tự tạo khi mở trang
+  // Tải danh sách decks từ backend
   useEffect(() => {
-    setUserSets([...MOCK_USER_FLASHCARD_SETS]);
+    let cancelled = false;
+    setLoading(true);
+    flashcardApi.listDecks()
+      .then(decks => {
+        if (!cancelled) {
+          // Khám phá chỉ hiện bộ thẻ công khai
+          const display = decks.filter((d) => d.isPublic !== false).map((d, i) => backendDeckToDisplay(d, i));
+          setAllDecks(display);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        // Backend chưa chạy — fallback về mảng rỗng
+        if (!cancelled) {
+          setAllDecks([]);
+          setLoading(false);
+        }
+      });
+    // Chưa đăng nhập -> API trả 401 -> để rỗng
+    flashcardApi.listMyDecks()
+      .then(decks => {
+        if (!cancelled) setMyDecks(decks.map((d, i) => backendDeckToDisplay(d, i)));
+      })
+      .catch(() => {
+        if (!cancelled) setMyDecks([]);
+      });
+    return () => { cancelled = true; };
   }, []);
 
-  const handleDeleteSet = (id: string, e: React.MouseEvent) => {
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
+  const handleDeleteSet = async (displaySet: FlashcardDisplaySet, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Bạn có chắc muốn xóa bộ flashcard này?')) {
-      deleteFlashcardSet(id);
-      setUserSets([...MOCK_USER_FLASHCARD_SETS]);
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
+    if (!window.confirm('Bạn có chắc muốn xóa bộ flashcard này?')) return;
+    try {
+      await flashcardApi.deleteDeck(displaySet.backendId);
+      setAllDecks(prev => prev.filter(s => s.backendId !== displaySet.backendId));
+      setMyDecks(prev => prev.filter(s => s.backendId !== displaySet.backendId));
+    } catch {
+      alert('Không thể xóa bộ flashcard.');
     }
   };
 
-  const currentSource = activeTab === 'my-sets' 
-    ? userSets 
-    : activeTab === 'learning'
-    ? MOCK_FLASHCARD_SETS.slice(0, 2)
-    : MOCK_FLASHCARD_SETS;
+  const currentSource = activeTab === 'my-sets' ? myDecks : allDecks;
 
   const filteredSets = currentSource.filter(s =>
     s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -213,7 +243,7 @@ export function FlashcardsPage({
             className={`fc-tab${activeTab === 'my-sets' ? ' fc-tab--active' : ''}`}
             onClick={() => setActiveTab('my-sets')}
           >
-            Bộ thẻ của tôi ({userSets.length})
+            Bộ thẻ của tôi ({myDecks.length})
           </button>
           <button
             className={`fc-tab${activeTab === 'learning' ? ' fc-tab--active' : ''}`}
@@ -228,9 +258,9 @@ export function FlashcardsPage({
           <div>
             <h2 className="fc-section-title">
               {activeTab === 'my-sets' 
-                ? `Bộ thẻ đã tạo (${userSets.length})` 
-                : activeTab === 'learning' 
-                ? 'Đang học' 
+                ? `Bộ thẻ đã tạo (${allDecks.length})` 
+                : activeTab === 'learning'
+                ? 'Đang học'
                 : 'Bộ thẻ có sẵn'}
             </h2>
             <p className="fc-section-sub">
@@ -241,35 +271,12 @@ export function FlashcardsPage({
                 : 'Các bộ từ vựng được biên soạn bởi hệ thống'}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="fc-random-study-btn"
-              onClick={handleOpenRandomModal}
-              title="Ôn luyện tổng hợp ngẫu nhiên từ tối đa 3 bộ flashcard đã hoàn thành"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 18px',
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                color: '#ffffff',
-                fontSize: '14px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.25)',
-                transition: 'all 0.2s',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Shuffle size={16} /> Ôn luyện ngẫu nhiên
-            </button>
-            <button className="fc-create-btn" onClick={() => onGoCreateSet?.()}>
-              <Plus size={16} /> Tạo bộ thẻ
-            </button>
-          </div>
+          <button className="fc-create-btn" onClick={() => {
+            if (!isLoggedIn) { setShowLoginModal(true); return; }
+            onGoCreateSet?.();
+          }}>
+            <Plus size={16} /> Tạo bộ thẻ
+          </button>
         </div>
 
         {/* Render theo Tab */}
@@ -339,7 +346,7 @@ export function FlashcardsPage({
                       <button
                         className="fc-hcard-delete-btn"
                         title="Xóa bộ thẻ"
-                        onClick={(e) => handleDeleteSet(set.id, e)}
+                        onClick={(e) => handleDeleteSet(set, e)}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -363,7 +370,10 @@ export function FlashcardsPage({
                 <button
                   className="fc-create-btn"
                   style={{ padding: '12px 28px', fontSize: '15px' }}
-                  onClick={() => onGoCreateSet?.()}
+                  onClick={() => {
+                    if (!isLoggedIn) { setShowLoginModal(true); return; }
+                    onGoCreateSet?.();
+                  }}
                 >
                   <Plus size={16} /> Tạo bộ thẻ mới
                 </button>
@@ -416,289 +426,18 @@ export function FlashcardsPage({
         )}
       </main>
 
-      {/* ── MODAL CHỌN BỘ FLASHCARD ĐỂ ÔN LUYỆN NGẪU NHIÊN ── */}
-      {isRandomModalOpen && (
-        <div
-          className="fc-modal-overlay"
-          onClick={() => setIsRandomModalOpen(false)}
-        >
-          <div
-            className="fc-modal-box"
-            style={{ maxWidth: '540px' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="fc-modal-header">
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Shuffle size={18} color="#6366f1" /> Chọn bộ Flashcard để ôn luyện
-              </h3>
-              <button
-                type="button"
-                className="fc-modal-close"
-                onClick={() => setIsRandomModalOpen(false)}
-                aria-label="Đóng"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="fc-modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-              {completedSets.length === 0 ? (
-                /* Trường hợp không có bộ nào hoàn thành */
-                <div style={{ padding: '24px 12px', textAlign: 'center' }}>
-                  <div
-                    style={{
-                      width: '54px',
-                      height: '54px',
-                      borderRadius: '50%',
-                      background: 'rgba(239, 68, 68, 0.12)',
-                      color: '#ef4444',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '0 auto 16px auto',
-                    }}
-                  >
-                    <AlertCircle size={28} />
-                  </div>
-                  <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-primary, #f8fafc)' }}>
-                    Chưa có bộ thẻ hoàn thành
-                  </h4>
-                  <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-secondary, #94a3b8)', lineHeight: 1.5 }}>
-                    Bạn chưa có bộ Flashcard nào hoàn thành. Hãy hoàn thành một bộ để bắt đầu ôn luyện tổng hợp.
-                  </p>
-                  <div className="fc-modal-footer" style={{ marginTop: '24px', justifyContent: 'center' }}>
-                    <button
-                      type="button"
-                      className="fc-modal-cancel-btn"
-                      onClick={() => setIsRandomModalOpen(false)}
-                    >
-                      Đóng
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Danh sách các bộ đã hoàn thành */
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '14px',
-                      fontSize: '13px',
-                      color: 'var(--text-secondary, #94a3b8)',
-                    }}
-                  >
-                    <span>Chọn từ 1 đến 3 bộ Flashcard đã hoàn thành:</span>
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        color: selectedSetIds.length === 3 ? '#10b981' : '#6366f1',
-                        background: selectedSetIds.length === 3 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(99, 102, 241, 0.1)',
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        border: `1px solid ${selectedSetIds.length === 3 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(99, 102, 241, 0.25)'}`,
-                      }}
-                    >
-                      Đã chọn {selectedSetIds.length}/3 bộ
-                    </span>
-                  </div>
-
-                  {randomModalError && (
-                    <div
-                      style={{
-                        padding: '8px 12px',
-                        background: 'rgba(239, 68, 68, 0.12)',
-                        color: '#ef4444',
-                        border: '1px solid rgba(239, 68, 68, 0.25)',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        marginBottom: '12px',
-                      }}
-                    >
-                      {randomModalError}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {completedSets.map((s) => {
-                      const isSelected = selectedSetIds.includes(s.id);
-                      const isMaxReached = selectedSetIds.length >= 3 && !isSelected;
-                      const IconComp = ICON_MAP[s.iconName] || Code2;
-                      const cardCount = (s.cards && s.cards.length > 0) ? s.cards.length : s.wordCount;
-
-                      return (
-                        <div
-                          key={s.id}
-                          onClick={() => {
-                            if (!isMaxReached) {
-                              handleToggleSelectSet(s.id);
-                            }
-                          }}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '14px',
-                            padding: '12px 14px',
-                            borderRadius: '12px',
-                            border: `1.5px solid ${
-                              isSelected
-                                ? '#6366f1'
-                                : 'var(--border-color, rgba(255, 255, 255, 0.1))'
-                            }`,
-                            background: isSelected
-                              ? 'rgba(99, 102, 241, 0.08)'
-                              : 'var(--bg-card, rgba(255, 255, 255, 0.02))',
-                            cursor: isMaxReached ? 'not-allowed' : 'pointer',
-                            opacity: isMaxReached ? 0.5 : 1,
-                            transition: 'all 0.15s ease',
-                          }}
-                        >
-                          {/* Checkbox Indicator */}
-                          <div
-                            style={{
-                              width: '20px',
-                              height: '20px',
-                              borderRadius: '6px',
-                              border: `1.5px solid ${isSelected ? '#6366f1' : '#64748b'}`,
-                              background: isSelected ? '#6366f1' : 'transparent',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: '#fff',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {isSelected && <Check size={14} strokeWidth={3} />}
-                          </div>
-
-                          {/* Icon bộ thẻ */}
-                          <div
-                            style={{
-                              width: '38px',
-                              height: '38px',
-                              borderRadius: '8px',
-                              background: s.iconBg,
-                              color: s.iconColor,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <IconComp size={20} />
-                          </div>
-
-                          {/* Thông tin bộ thẻ */}
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <h4
-                                style={{
-                                  margin: 0,
-                                  fontSize: '14.5px',
-                                  fontWeight: 600,
-                                  color: 'var(--text-primary, #f8fafc)',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                }}
-                              >
-                                {s.title}
-                              </h4>
-                            </div>
-                            {s.subtitle && (
-                              <p
-                                style={{
-                                  margin: '2px 0 0 0',
-                                  fontSize: '12.5px',
-                                  color: 'var(--text-secondary, #94a3b8)',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                }}
-                              >
-                                {s.subtitle}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Số lượng từ */}
-                          <div
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              color: 'var(--text-secondary, #94a3b8)',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <BookOpen size={13} /> {cardCount} từ
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Footer */}
-                  <div
-                    className="fc-modal-footer"
-                    style={{
-                      marginTop: '20px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span style={{ fontSize: '13px', color: 'var(--text-secondary, #94a3b8)' }}>
-                      Tối đa 30 từ ngẫu nhiên
-                    </span>
-
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <button
-                        type="button"
-                        className="fc-modal-cancel-btn"
-                        onClick={() => setIsRandomModalOpen(false)}
-                      >
-                        Hủy
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleStartRandomPractice}
-                        disabled={selectedSetIds.length === 0}
-                        style={{
-                          padding: '9px 20px',
-                          borderRadius: '8px',
-                          background: selectedSetIds.length === 0
-                            ? 'rgba(99, 102, 241, 0.4)'
-                            : 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                          color: '#ffffff',
-                          fontSize: '14px',
-                          fontWeight: 600,
-                          border: 'none',
-                          cursor: selectedSetIds.length === 0 ? 'not-allowed' : 'pointer',
-                          opacity: selectedSetIds.length === 0 ? 0.6 : 1,
-                          boxShadow: selectedSetIds.length === 0 ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.3)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                        }}
-                      >
-                        <Shuffle size={15} /> Bắt đầu ôn luyện
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       <Footer />
+
+      {/* ── Modal yêu cầu đăng nhập ── */}
+      <LoginModal
+        isOpen={showLoginModal}
+        actionLabel="Quản lý flashcard"
+        onLogin={(mode) => {
+          setShowLoginModal(false);
+          onAuth?.(mode);
+        }}
+        onClose={() => setShowLoginModal(false)}
+      />
     </div>
   );
 }

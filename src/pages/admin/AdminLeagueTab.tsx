@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Trophy,
   Award,
@@ -38,19 +38,18 @@ import {
 } from 'lucide-react';
 import type { LeagueSubTab } from './admin.types';
 import type { Season, SeasonStatus, Player } from '@/pages/user/league/types';
+import { useAuth } from '@/hooks/useAuth';
+import { contestApi, formatClock, type LeaderboardRow } from '@/lib/contestApi';
 import {
-  getStoredSeasons,
-  saveStoredSeasons,
-  createSeason,
-  updateSeason,
-  deleteSeason,
-  changeSeasonStatus,
-  getStoredPlayers,
-  adjustPlayerScore,
-  finalizeSeason,
-} from '@/lib/leagueService';
+  adminContestApi,
+  dateToEnd,
+  dateToStart,
+  errorText,
+  toUiSeason,
+  type AdminSeasonView,
+} from '@/lib/adminContestApi';
 import { Pagination } from '@/components/Pagination';
-import { formatNumber } from '@/pages/user/league/utils';
+import { formatNumber, formatDateShort } from '@/pages/user/league/utils';
 import { AdminSeasonConfigPage } from './AdminSeasonConfigPage';
 
 export interface AdminLeagueTabProps {
@@ -60,6 +59,31 @@ export interface AdminLeagueTabProps {
   seasonId?: string;
   onSeasonNavigate?: (mode: 'none' | 'edit' | 'view', seasonId?: string) => void;
   onLogActivity?: (action: 'CREATE' | 'UPDATE' | 'DELETE' | 'TOGGLE', target: string) => void;
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return (parts.length === 1 ? parts[0][0] : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+// Dòng bảng xếp hạng backend -> Player (points = số bài đúng; thời gian lưu ở totalTimeMinutes)
+function rowToPlayer(r: LeaderboardRow): Player {
+  return {
+    id: String(r.userId),
+    rank: r.rank,
+    name: r.name,
+    avatarSeed: `${r.userId}-${r.name}`,
+    initials: initialsOf(r.name),
+    points: r.solvedCount,
+    completed: r.solvedCount,
+    submissions: r.attemptsUsed,
+    totalTimeMinutes: Math.round(r.totalTimeSeconds / 60),
+    rankChange: 'same',
+    changeAmount: 0,
+    isCurrentUser: false,
+    solvedProblems: [],
+  };
 }
 
 export function AdminLeagueTab({
@@ -127,159 +151,44 @@ export function AdminLeagueTab({
     }
   };
 
-  // Core Data States
-  const [seasons, setSeasons] = useState<Season[]>(() => {
-    const list = getStoredSeasons();
-    // Ensure standard Code Warriors naming if starting empty
-    if (!list.find((s) => s.name.includes('Mùa 04'))) {
-      return [
-        {
-          id: 's4',
-          name: 'Code Warriors - Mùa 04',
-          status: 'active',
-          startDate: '2026-10-19T00:00:00.000Z',
-          endDate: '2026-11-29T23:59:59.000Z',
-          participants: 12480,
-          userPoints: 5840,
-          userRank: 7,
-          progress: 0.44,
-          rewards: [],
-        },
-        {
-          id: 's3',
-          name: 'Code Warriors - Mùa 03',
-          status: 'completed',
-          startDate: '2025-09-01T00:00:00.000Z',
-          endDate: '2025-09-30T23:59:59.000Z',
-          participants: 10250,
-          userPoints: 4610,
-          userRank: 14,
-          progress: 1,
-          rewards: [],
-        },
-        {
-          id: 's2',
-          name: 'Code Warriors - Mùa 02',
-          status: 'completed',
-          startDate: '2024-09-01T00:00:00.000Z',
-          endDate: '2024-09-30T23:59:59.000Z',
-          participants: 8420,
-          userPoints: 3920,
-          userRank: 22,
-          progress: 1,
-          rewards: [],
-        },
-        {
-          id: 's1',
-          name: 'Code Warriors - Mùa 01',
-          status: 'completed',
-          startDate: '2023-09-01T00:00:00.000Z',
-          endDate: '2023-09-30T23:59:59.000Z',
-          participants: 7120,
-          userPoints: 3100,
-          userRank: 35,
-          progress: 1,
-          rewards: [],
-        },
-      ];
+  // Core Data States — dữ liệu thật từ backend (/api/admin/contest/seasons)
+  const { user } = useAuth();
+  const canEdit = user?.role === 'admin';
+  const [seasonViews, setSeasonViews] = useState<AdminSeasonView[]>([]);
+  const seasons = useMemo<Season[]>(() => seasonViews.map(toUiSeason), [seasonViews]);
+  const [seasonsError, setSeasonsError] = useState<string | null>(null);
+
+  const reloadSeasons = useCallback(async () => {
+    try {
+      setSeasonViews(await adminContestApi.list());
+      setSeasonsError(null);
+    } catch (e) {
+      setSeasonsError(errorText(e, 'Không tải được danh sách mùa giải.'));
     }
-    return list;
-  });
+  }, []);
 
-  const [players, setPlayers] = useState<Player[]>(() => {
-    const list = getStoredPlayers();
-    if (list.length > 0) return list;
-    return [
-      {
-        id: 'p1',
-        rank: 1,
-        name: 'Nguyễn Minh Anh',
-        avatarSeed: 'seed-p1',
-        initials: 'MA',
-        points: 9876,
-        completed: 142,
-        submissions: 168,
-        rankChange: 'same',
-        changeAmount: 0,
-        isCurrentUser: false,
-        streak: 15,
-        solvedProblems: [],
-      },
-      {
-        id: 'p2',
-        rank: 2,
-        name: 'Trần Quốc Bảo',
-        avatarSeed: 'seed-p2',
-        initials: 'QB',
-        points: 9742,
-        completed: 138,
-        submissions: 165,
-        rankChange: 'up',
-        changeAmount: 1,
-        isCurrentUser: false,
-        streak: 12,
-        solvedProblems: [],
-      },
-      {
-        id: 'p3',
-        rank: 3,
-        name: 'Lê Thị Hương',
-        avatarSeed: 'seed-p3',
-        initials: 'TH',
-        points: 9650,
-        completed: 135,
-        submissions: 159,
-        rankChange: 'down',
-        changeAmount: 1,
-        isCurrentUser: false,
-        streak: 9,
-        solvedProblems: [],
-      },
-      {
-        id: 'p4',
-        rank: 4,
-        name: 'Phạm Văn Duy',
-        avatarSeed: 'seed-p4',
-        initials: 'VD',
-        points: 9534,
-        completed: 130,
-        submissions: 154,
-        rankChange: 'up',
-        changeAmount: 2,
-        isCurrentUser: false,
-        streak: 8,
-        solvedProblems: [],
-      },
-      {
-        id: 'p5',
-        rank: 5,
-        name: 'Hoàng Minh Đức',
-        avatarSeed: 'seed-p5',
-        initials: 'MD',
-        points: 9420,
-        completed: 127,
-        submissions: 150,
-        rankChange: 'same',
-        changeAmount: 0,
-        isCurrentUser: false,
-        streak: 6,
-        solvedProblems: [],
-      },
-    ];
-  });
-
-  // Listen for background updates
   useEffect(() => {
-    const handleSync = () => {
-      setSeasons(getStoredSeasons());
-      setPlayers(getStoredPlayers());
-    };
-    window.addEventListener('league_data_changed', handleSync);
-    return () => window.removeEventListener('league_data_changed', handleSync);
+    reloadSeasons();
+  }, [reloadSeasons]);
+
+  // Bảng xếp hạng thật của 1 mùa -> đổi sang kiểu Player để dùng lại giao diện
+  const [players, setPlayers] = useState<Player[]>([]);
+  const loadLeaderboard = useCallback(async (seasonId?: string) => {
+    if (!seasonId) {
+      setPlayers([]);
+      return;
+    }
+    try {
+      const rows = await contestApi.leaderboard(Number(seasonId));
+      setPlayers(rows.map(rowToPlayer));
+    } catch {
+      setPlayers([]);
+    }
   }, []);
 
   // Active season
   const activeSeason = seasons.find((s) => s.status === 'active') || seasons[0];
+  const activeSeasonView = seasonViews.find((v) => String(v.season.id) === activeSeason?.id) ?? null;
 
   // Toast notification
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -299,15 +208,16 @@ export function AdminLeagueTab({
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [editingSeason, setEditingSeason] = useState<Season | null>(null);
   const [seasonNameInput, setSeasonNameInput] = useState('');
-  const [seasonStatusInput, setSeasonStatusInput] = useState<SeasonStatus>('upcoming');
+  const [seasonMaxAttemptsInput, setSeasonMaxAttemptsInput] = useState<number>(3);
   const [seasonStartInput, setSeasonStartInput] = useState('');
   const [seasonEndInput, setSeasonEndInput] = useState('');
-  const [seasonParticipantsInput, setSeasonParticipantsInput] = useState<number>(0);
+  const [seasonTimeLimitInput, setSeasonTimeLimitInput] = useState<number>(90);
 
   const openCreateSeasonModal = () => {
   setEditingSeason(null);
   setSeasonNameInput('');
-  setSeasonStatusInput('upcoming');
+  setSeasonMaxAttemptsInput(3);
+  setSeasonTimeLimitInput(90);
   setSeasonStartInput('');
   setSeasonEndInput('');
   setShowSeasonModal(true);
@@ -321,84 +231,88 @@ export function AdminLeagueTab({
     navigateSeason('view', s.id);
   };
 
-  const handleSaveSeason = (e: React.FormEvent) => {
+  const handleSaveSeason = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     if (!seasonNameInput.trim()) {
       showToast('Vui lòng nhập tên mùa giải', 'error');
       return;
     }
-    if (!editingSeason) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      const startDate = new Date(`${seasonStartInput}T00:00:00`);
-      const endDate = new Date(`${seasonEndInput}T00:00:00`);
-
-      if (startDate <= today) {
-        showToast('Ngày bắt đầu phải lớn hơn ngày hiện tại', 'error');
-        return;
-      }
-
-      if (endDate < startDate) {
-        showToast('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu', 'error');
-        return;
-      }
+    if (!seasonStartInput || !seasonEndInput) {
+      showToast('Vui lòng chọn ngày bắt đầu và ngày kết thúc', 'error');
+      return;
     }
-    if (editingSeason) {
-      const updated = updateSeason(editingSeason.id, {
-        name: seasonNameInput.trim(),
-        status: 'upcoming',
-        startDate: seasonStartInput ? new Date(seasonStartInput).toISOString() : editingSeason.startDate,
-        endDate: seasonEndInput ? new Date(seasonEndInput).toISOString() : editingSeason.endDate,
-        participants: seasonParticipantsInput,
-      });
-      if (updated) {
-        setSeasons(getStoredSeasons());
-        showToast(`Đã cập nhật "${updated.name}"`);
-        onLogActivity?.('UPDATE', `Cập nhật mùa giải: ${updated.name}`);
-      }
-    } else {
-      const created = createSeason({
-        name: seasonNameInput.trim(),
-        status: seasonStatusInput,
-        startDate: new Date(seasonStartInput || Date.now()).toISOString(),
-        endDate: new Date(seasonEndInput || Date.now() + 30 * 86400000).toISOString(),
-        participants: seasonParticipantsInput,
-        userPoints: 0,
-        userRank: 0,
-      });
-      setSeasons(getStoredSeasons());
-      showToast(`Đã tạo mùa giải "${created.name}"`);
-      onLogActivity?.('CREATE', `Tạo mùa giải mới: ${created.name}`);
+    if (seasonEndInput < seasonStartInput) {
+      showToast('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu', 'error');
+      return;
     }
-    setShowSeasonModal(false);
+    const payload = {
+      name: seasonNameInput.trim(),
+      startAt: dateToStart(seasonStartInput),
+      endAt: dateToEnd(seasonEndInput),
+      maxAttempts: seasonMaxAttemptsInput,
+      timeLimitMinutes: seasonTimeLimitInput,
+    };
+    try {
+      if (editingSeason) {
+        await adminContestApi.update(Number(editingSeason.id), payload);
+        showToast(`Đã cập nhật "${payload.name}"`);
+        onLogActivity?.('UPDATE', `Cập nhật mùa giải: ${payload.name}`);
+      } else {
+        await adminContestApi.create(payload);
+        showToast(`Đã tạo mùa giải "${payload.name}"`);
+        onLogActivity?.('CREATE', `Tạo mùa giải mới: ${payload.name}`);
+      }
+      await reloadSeasons();
+      setShowSeasonModal(false);
+    } catch (err) {
+      showToast(errorText(err, 'Không lưu được mùa giải.'), 'error');
+    }
   };
 
-  const handleDeleteSeason = (id: string, name: string) => {
+  const handleDeleteSeason = async (id: string, name: string) => {
+    if (!canEdit) return;
     if (!window.confirm(`Bạn có chắc chắn muốn xóa mùa giải "${name}" không?`)) return;
-    deleteSeason(id);
-    setSeasons(getStoredSeasons());
-    showToast(`Đã xóa mùa giải "${name}"`);
-    onLogActivity?.('DELETE', `Xóa mùa giải: ${name}`);
+    try {
+      await adminContestApi.remove(Number(id));
+      await reloadSeasons();
+      showToast(`Đã xóa mùa giải "${name}"`);
+      onLogActivity?.('DELETE', `Xóa mùa giải: ${name}`);
+    } catch (err) {
+      showToast(errorText(err, 'Không xóa được mùa giải.'), 'error');
+    }
   };
 
   // ─────────────────────────────────────────────────────────────
   // LEADERBOARD TAB FILTERS (Screen 4)
   // ─────────────────────────────────────────────────────────────
-  const [selectedLeaderboardSeason, setSelectedLeaderboardSeason] = useState(
-    activeSeason?.name || 'Code Warriors - Mùa 04',
-  );
-  const [leaderboardFilterType, setLeaderboardFilterType] = useState<'all' | 'weekly' | 'monthly'>('all');
+  const [selectedLeaderboardSeason, setSelectedLeaderboardSeason] = useState<string>('');
+  useEffect(() => {
+    if (!selectedLeaderboardSeason && activeSeason) setSelectedLeaderboardSeason(activeSeason.id);
+  }, [activeSeason, selectedLeaderboardSeason]);
+  useEffect(() => {
+    loadLeaderboard(selectedLeaderboardSeason || undefined);
+  }, [selectedLeaderboardSeason, loadLeaderboard]);
   const [leaderboardSearch, setLeaderboardSearch] = useState('');
   const [leaderboardPage, setLeaderboardPage] = useState(1);
 
   // ─────────────────────────────────────────────────────────────
   // SUMMARY TAB STATES (Screen 5)
   // ─────────────────────────────────────────────────────────────
-  const [selectedSummarySeason, setSelectedSummarySeason] = useState(
-    seasons.find((s) => s.status === 'completed')?.name || 'Code Warriors - Mùa 03',
-  );
-  const [summaryViewTab, setSummaryViewTab] = useState<'overview' | 'details' | 'charts'>('overview');
+  const [selectedSummarySeason, setSelectedSummarySeason] = useState<string>('');
+  const [summaryPlayers, setSummaryPlayers] = useState<Player[]>([]);
+  useEffect(() => {
+    if (!selectedSummarySeason && seasons.length > 0) {
+      setSelectedSummarySeason((seasons.find((x) => x.status === 'completed') ?? seasons[0]).id);
+    }
+  }, [seasons, selectedSummarySeason]);
+  useEffect(() => {
+    if (!selectedSummarySeason) return;
+    contestApi
+      .leaderboard(Number(selectedSummarySeason))
+      .then((rows) => setSummaryPlayers(rows.map(rowToPlayer)))
+      .catch(() => setSummaryPlayers([]));
+  }, [selectedSummarySeason]);
 
   // Chart range toggle for Screen 1 Overview
   const [chartRange, setChartRange] = useState<'7d' | '30d' | '3m'>('7d');
@@ -459,16 +373,16 @@ export function AdminLeagueTab({
                   Đang diễn ra
                 </div>
 
-                <h3 className="text-2xl font-bold text-white mt-3">{activeSeason?.name || 'Code Warriors - Mùa 04'}</h3>
+                <h3 className="text-2xl font-bold text-white mt-3">{activeSeason?.name || 'Chưa có mùa giải'}</h3>
 
                 <div className="space-y-2 mt-4 text-sm text-purple-200/90 font-medium">
                   <div className="flex items-center gap-2">
                     <Calendar size={16} className="text-purple-300" />
-                    <span>19/10/2026 – 29/11/2026</span>
+                    <span>{activeSeason ? `${formatDateShort(activeSeason.startDate)} – ${formatDateShort(activeSeason.endDate)}` : '—'}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Users size={16} className="text-purple-300" />
-                    <span>{formatNumber(activeSeason?.participants || 12480)} thí sinh tham gia</span>
+                    <span>{formatNumber(activeSeason?.participants ?? 0)} thí sinh tham gia</span>
                   </div>
                 </div>
               </div>
@@ -478,12 +392,12 @@ export function AdminLeagueTab({
                 <div className="flex-1">
                   <div className="flex items-center justify-between text-xs font-semibold text-purple-200 mb-1.5">
                     <span>Tiến độ mùa giải</span>
-                    <span className="text-white font-bold">44%</span>
+                    <span className="text-white font-bold">{Math.round((activeSeason?.progress ?? 0) * 100)}%</span>
                   </div>
                   <div className="w-full h-2.5 bg-black/30 rounded-full overflow-hidden p-0.5 border border-purple-400/20">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-violet-400 to-indigo-300 shadow-md shadow-violet-500/50 transition-all duration-500"
-                      style={{ width: '44%' }}
+                      style={{ width: `${Math.round((activeSeason?.progress ?? 0) * 100)}%` }}
                     />
                   </div>
                 </div>
@@ -498,105 +412,31 @@ export function AdminLeagueTab({
               </div>
             </div>
 
-            {/* Interactive SVG Chart Card */}
-            <div className="lg:col-span-7 rounded-2xl border border-[#232b3e] bg-[#121622] p-6 shadow-lg flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles size={18} className="text-violet-400" />
-                  <span className="font-bold text-white text-base">Biểu đồ thí sinh tham gia</span>
-                </div>
-
-                {/* Time filter buttons */}
-                <div className="flex items-center gap-1 bg-[#1a2030] p-1 rounded-xl border border-[#2a344a]">
-                  <button
-                    onClick={() => setChartRange('7d')}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                      chartRange === '7d'
-                        ? 'bg-violet-600 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    7 ngày
-                  </button>
-                  <button
-                    onClick={() => setChartRange('30d')}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                      chartRange === '30d'
-                        ? 'bg-violet-600 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    30 ngày
-                  </button>
-                  <button
-                    onClick={() => setChartRange('3m')}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                      chartRange === '3m'
-                        ? 'bg-violet-600 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    3 tháng
-                  </button>
-                </div>
+            {/* Thông tin mùa giải hiện tại (dữ liệu thật) */}
+            <div className="lg:col-span-7 rounded-2xl border border-[#232b3e] bg-[#121622] p-6 shadow-lg">
+              <div className="flex items-center gap-2 mb-4">
+                <Sparkles size={18} className="text-violet-400" />
+                <span className="font-bold text-white text-base">Thông tin mùa giải</span>
               </div>
-
-              {/* Responsive SVG Curve Chart */}
-              <div className="relative w-full h-44 mt-2">
-                <svg className="w-full h-full overflow-visible" viewBox="0 0 520 160">
-                  <defs>
-                    <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.0" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Y-axis guidelines */}
-                  <line x1="30" y1="20" x2="510" y2="20" stroke="#1f293d" strokeDasharray="4 4" />
-                  <line x1="30" y1="60" x2="510" y2="60" stroke="#1f293d" strokeDasharray="4 4" />
-                  <line x1="30" y1="100" x2="510" y2="100" stroke="#1f293d" strokeDasharray="4 4" />
-                  <line x1="30" y1="140" x2="510" y2="140" stroke="#1f293d" />
-
-                  {/* Y labels */}
-                  <text x="15" y="24" fill="#64748b" fontSize="10" textAnchor="end">6k</text>
-                  <text x="15" y="64" fill="#64748b" fontSize="10" textAnchor="end">4k</text>
-                  <text x="15" y="104" fill="#64748b" fontSize="10" textAnchor="end">2k</text>
-                  <text x="15" y="144" fill="#64748b" fontSize="10" textAnchor="end">0</text>
-
-                  {/* Area fill */}
-                  <path
-                    d="M 50 115 C 100 100, 140 105, 190 92 C 240 80, 270 45, 330 40 C 390 35, 430 65, 490 62 L 490 140 L 50 140 Z"
-                    fill="url(#chartGradient)"
-                  />
-
-                  {/* Smooth curved line */}
-                  <path
-                    d="M 50 115 C 100 100, 140 105, 190 92 C 240 80, 270 45, 330 40 C 390 35, 430 65, 490 62"
-                    fill="none"
-                    stroke="#a855f7"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Data Points */}
+              {activeSeasonView ? (
+                <div className="grid grid-cols-2 gap-3 text-sm">
                   {[
-                    { cx: 50, cy: 115, date: '19/10', val: '1.8k' },
-                    { cx: 120, cy: 104, date: '20/10', val: '2.4k' },
-                    { cx: 190, cy: 92, date: '21/10', val: '3.1k' },
-                    { cx: 260, cy: 68, date: '22/10', val: '4.2k' },
-                    { cx: 330, cy: 40, date: '23/10', val: '5.6k' },
-                    { cx: 410, cy: 55, date: '24/10', val: '4.9k' },
-                    { cx: 490, cy: 62, date: '25/10', val: '4.7k' },
-                  ].map((pt, idx) => (
-                    <g key={idx} className="group cursor-pointer">
-                      <circle cx={pt.cx} cy={pt.cy} r="4.5" fill="#a855f7" stroke="#ffffff" strokeWidth="2" />
-                      <text x={pt.cx} y="156" fill="#94a3b8" fontSize="10" textAnchor="middle">
-                        {pt.date}
-                      </text>
-                    </g>
+                    { label: 'Đề thi', value: `${activeSeasonView.problems.length}/4 bài`, warn: activeSeasonView.problems.length !== 4 },
+                    { label: 'Thí sinh tham gia', value: formatNumber(activeSeasonView.season.participants) },
+                    { label: 'Số lượt tối đa', value: `${activeSeasonView.season.maxAttempts} lượt` },
+                    { label: 'Thời gian mỗi lượt', value: `${activeSeasonView.season.timeLimitMinutes} phút` },
+                    { label: 'Đã hoàn thành lượt thi', value: `${players.length} thí sinh` },
+                    { label: 'Trạng thái đề', value: activeSeasonView.hasAttempts ? 'Đã khóa (có người thi)' : 'Có thể chỉnh sửa' },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-xl bg-[#171d2c] border border-[#232b3e] p-3">
+                      <p className="text-xs text-slate-400">{item.label}</p>
+                      <p className={`mt-1 font-bold ${item.warn ? 'text-amber-300' : 'text-white'}`}>{item.value}</p>
+                    </div>
                   ))}
-                </svg>
-              </div>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400">{seasonsError ?? 'Chưa có mùa giải nào. Hãy tạo mùa giải ở tab Mùa giải.'}</p>
+              )}
             </div>
           </div>
 
@@ -616,80 +456,27 @@ export function AdminLeagueTab({
                 </div>
 
                 <div className="space-y-2.5">
-                  {/* Rank 1 */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-[#171d2c] border border-[#232b3e]">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center text-xs font-bold">
-                        1
-                      </span>
-                      <span className="text-xs font-semibold text-white truncate">Nguyễn Minh Anh</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded">
-                        Vô địch
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Rank 2 */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-[#171d2c] border border-[#232b3e]">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center justify-center text-xs font-bold">
-                        2
-                      </span>
-                      <span className="text-xs font-semibold text-white truncate">Trần Quốc Bảo</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-1.5 py-0.5 rounded">
-                        Á quân
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Rank 3 */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-[#171d2c] border border-[#232b3e]">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30 flex items-center justify-center text-xs font-bold">
-                        3
-                      </span>
-                      <span className="text-xs font-semibold text-white truncate">Lê Thị Hương</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/15 border border-orange-500/30 px-1.5 py-0.5 rounded">
-                        Hạng 3
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Rank 4 */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-[#171d2c] border border-[#232b3e]">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold">
-                        4
-                      </span>
-                      <span className="text-xs font-semibold text-white truncate">Phạm Văn Duy</span>
-                    </div>
-                    <div className="flex items-center gap-2">
+                  {players.length === 0 && (
+                    <p className="text-xs text-slate-400 py-4 text-center">Chưa có thí sinh hoàn thành lượt thi.</p>
+                  )}
+                  {players.slice(0, 5).map((p) => (
+                    <div key={p.id} className="flex items-center justify-between p-2 rounded-xl bg-[#171d2c] border border-[#232b3e]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-xs font-bold text-white">
+                          {p.initials}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white truncate">{p.name}</p>
+                          <p className="text-[11px] text-slate-400">
+                            {p.completed} bài đúng · {p.submissions} lượt · {formatClock((p.totalTimeMinutes ?? 0) * 60)}
+                          </p>
+                        </div>
+                      </div>
                       <span className="text-[10px] font-semibold text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">
-                        Hạng 4
+                        Hạng {p.rank}
                       </span>
                     </div>
-                  </div>
-
-                  {/* Rank 5 */}
-                  <div className="flex items-center justify-between p-2 rounded-xl bg-[#171d2c] border border-[#232b3e]">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold">
-                        5
-                      </span>
-                      <span className="text-xs font-semibold text-white truncate">Hoàng Minh Đức</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">
-                        Hạng 5
-                      </span>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -757,39 +544,29 @@ export function AdminLeagueTab({
         seasonConfigMode !== 'none' ? (
           <AdminSeasonConfigPage
             season={currentConfigSeason}
-            isReadOnly={seasonConfigMode === 'view'}
+            isReadOnly={seasonConfigMode === 'view' || !canEdit}
             onBack={() => {
               navigateSeason('none');
             }}
-            onSaveSeason={(data) => {
-              if (currentConfigSeason) {
-                const updated = updateSeason(currentConfigSeason.id, {
-                  name: data.name,
-                  startDate: data.startDate,
-                  endDate: data.endDate,
-                  status: data.status,
-                });
-                if (updated) {
-                  setSeasons(getStoredSeasons());
-                  showToast(`Đã cập nhật cấu hình "${updated.name}" thành công`);
-                  onLogActivity?.('UPDATE', `Cấu hình mùa giải: ${updated.name}`);
-                }
-              } else {
-                const created = createSeason({
-                  name: data.name,
-                  startDate: data.startDate,
-                  endDate: data.endDate,
-                  status: data.status,
-                  participants: 0,
-                  userPoints: 0,
-                  userRank: 0,
-                });
-                setSeasons(getStoredSeasons());
-                showToast(`Đã tạo mùa giải mới "${created.name}" thành công`);
-                onLogActivity?.('CREATE', `Tạo mùa giải mới: ${created.name}`);
-              }
-              navigateSeason('none');
+            seasonView={seasonViews.find((v) => String(v.season.id) === activeSeasonId) ?? null}
+            onSaveSeason={async (data) => {
+              const payload = {
+                name: data.name,
+                startAt: dateToStart(data.startDate),
+                endAt: dateToEnd(data.endDate),
+                maxAttempts: data.maxAttempts,
+                timeLimitMinutes: data.timeLimitMinutes,
+              };
+              const view = currentConfigSeason
+                ? await adminContestApi.update(Number(currentConfigSeason.id), payload)
+                : await adminContestApi.create(payload);
+              await reloadSeasons();
+              onLogActivity?.(currentConfigSeason ? 'UPDATE' : 'CREATE', `Cấu hình mùa giải: ${payload.name}`);
+              // Mùa mới tạo -> chuyển sang chế độ sửa để sinh đề vào kho
+              if (!currentConfigSeason) navigateSeason('edit', String(view.season.id));
+              return view;
             }}
+            onSaved={reloadSeasons}
             onLogActivity={onLogActivity}
           />
         ) : (
@@ -962,7 +739,7 @@ export function AdminLeagueTab({
                     className="w-full appearance-none rounded-xl bg-[#181f2f] border border-[#29354d] px-4 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-violet-500 pr-10 cursor-pointer"
                   >
                     {seasons.map((s) => (
-                      <option key={s.id} value={s.name}>
+                      <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
                     ))}
@@ -971,43 +748,13 @@ export function AdminLeagueTab({
                 </div>
               </div>
 
-              {/* 3 Vertical Tabs matching Screen 4 */}
-              <div className="space-y-2 pt-2 border-t border-[#1f283b]">
-                <button
-                  onClick={() => setLeaderboardFilterType('all')}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl font-semibold text-sm transition-all text-left ${
-                    leaderboardFilterType === 'all'
-                      ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/30'
-                      : 'bg-[#181f2f] text-slate-300 hover:text-white hover:bg-[#20293d]'
-                  }`}
-                >
-                  <Trophy size={16} />
-                  <span>Top 100 Tổng</span>
-                </button>
-
-                <button
-                  onClick={() => setLeaderboardFilterType('weekly')}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl font-semibold text-sm transition-all text-left ${
-                    leaderboardFilterType === 'weekly'
-                      ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/30'
-                      : 'bg-[#181f2f] text-slate-300 hover:text-white hover:bg-[#20293d]'
-                  }`}
-                >
-                  <Users size={16} />
-                  <span>Top theo tuần</span>
-                </button>
-
-                <button
-                  onClick={() => setLeaderboardFilterType('monthly')}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl font-semibold text-sm transition-all text-left ${
-                    leaderboardFilterType === 'monthly'
-                      ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/30'
-                      : 'bg-[#181f2f] text-slate-300 hover:text-white hover:bg-[#20293d]'
-                  }`}
-                >
-                  <Users size={16} />
-                  <span>Top theo tháng</span>
-                </button>
+              {/* Luật xếp hạng (thay cho lọc tuần/tháng — backend không xếp hạng theo điểm) */}
+              <div className="space-y-2 pt-3 border-t border-[#1f283b] text-xs text-slate-400 leading-relaxed">
+                <p className="font-semibold text-slate-300">Thứ tự xếp hạng</p>
+                <p>1. Số bài làm đúng (nhiều hơn)</p>
+                <p>2. Số lượt đã dùng (ít hơn)</p>
+                <p>3. Tổng thời gian làm bài (ít hơn)</p>
+                <p className="pt-1">Mỗi thí sinh lấy lượt thi tốt nhất.</p>
               </div>
             </div>
 
@@ -1020,12 +767,20 @@ export function AdminLeagueTab({
                       <tr className="border-b border-[#232b3e] bg-[#181f2f]/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                         <th className="py-3.5 px-4 w-16 text-center">Hạng</th>
                         <th className="py-3.5 px-4">Thí sinh</th>
-                        <th className="py-3.5 px-4">Điểm số</th>
-                        <th className="py-3.5 px-4 text-right">Thời gian cập nhật</th>
+                        <th className="py-3.5 px-4 text-center">Bài đúng</th>
+                        <th className="py-3.5 px-4 text-center">Số lượt</th>
+                        <th className="py-3.5 px-4 text-right">Thời gian</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#1f283b]">
-                      {players.slice(0, 5).map((p, idx) => (
+                      {players.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-10 text-center text-sm text-slate-400">
+                            Chưa có thí sinh nào hoàn thành lượt thi trong mùa giải này.
+                          </td>
+                        </tr>
+                      )}
+                      {players.map((p) => (
                         <tr key={p.id} className="hover:bg-[#181f2e]/60 transition-colors">
                           <td className="py-4 px-4 text-center">
                             <span
@@ -1048,11 +803,10 @@ export function AdminLeagueTab({
                             </div>
                             <span>{p.name}</span>
                           </td>
-                          <td className="py-4 px-4 font-bold text-violet-300">
-                            {p.points.toLocaleString('vi-VN')}
-                          </td>
-                          <td className="py-4 px-4 text-right text-xs text-slate-400">
-                            25/10/2026 14:{30 - idx * 5}
+                          <td className="py-4 px-4 text-center font-bold text-violet-300">{p.completed}</td>
+                          <td className="py-4 px-4 text-center text-slate-300">{p.submissions}</td>
+                          <td className="py-4 px-4 text-right font-mono text-slate-300">
+                            {formatClock((p.totalTimeMinutes ?? 0) * 60)}
                           </td>
                         </tr>
                       ))}
@@ -1061,27 +815,8 @@ export function AdminLeagueTab({
                 </div>
               </div>
 
-              {/* Pagination footer matching Screen 4 */}
-              <div className="flex items-center justify-end px-5 py-3.5 border-t border-[#232b3e] bg-[#141a27] gap-1">
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  <ChevronLeft size={14} />
-                </button>
-                <button className="w-8 h-8 rounded-lg bg-violet-600 text-white font-bold text-xs flex items-center justify-center shadow-md">
-                  1
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  2
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  3
-                </button>
-                <span className="text-slate-500 px-1 text-xs">...</span>
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  10
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  <ChevronRight size={14} />
-                </button>
+              <div className="px-5 py-3.5 border-t border-[#232b3e] bg-[#141a27] text-xs text-slate-400">
+                {players.length} thí sinh
               </div>
             </div>
           </div>
@@ -1113,9 +848,8 @@ export function AdminLeagueTab({
                 className="appearance-none rounded-xl bg-[#181f2f] border border-[#29354d] px-4 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-violet-500 pr-10 cursor-pointer shadow-md"
               >
                 {seasons
-                  .filter((s) => s.status === 'completed' || s.name.includes('Mùa 03'))
                   .map((s) => (
-                    <option key={s.id} value={s.name}>
+                    <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
@@ -1124,182 +858,77 @@ export function AdminLeagueTab({
             </div>
           </div>
 
-          {/* Sub Navigation Tabs */}
-          <div className="flex items-center gap-8 border-b border-[#232b3e] pb-1">
-            <button
-              onClick={() => setSummaryViewTab('overview')}
-              className={`pb-3 text-sm font-bold transition-all relative ${
-                summaryViewTab === 'overview'
-                  ? 'text-violet-400'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Thống kê tổng quan
-              {summaryViewTab === 'overview' && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-violet-500 rounded-full" />
-              )}
-            </button>
-            <button
-              onClick={() => setSummaryViewTab('details')}
-              className={`pb-3 text-sm font-bold transition-all relative ${
-                summaryViewTab === 'details'
-                  ? 'text-violet-400'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Kết quả chi tiết
-              {summaryViewTab === 'details' && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-violet-500 rounded-full" />
-              )}
-            </button>
-            <button
-              onClick={() => setSummaryViewTab('charts')}
-              className={`pb-3 text-sm font-bold transition-all relative ${
-                summaryViewTab === 'charts'
-                  ? 'text-violet-400'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Biểu đồ thống kê
-              {summaryViewTab === 'charts' && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-violet-500 rounded-full" />
-              )}
-            </button>
-          </div>
-
-          {/* 3-Column Content matching Screen 5 */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-            {/* Card 1: Thống kê chung (Donut chart) */}
-            <div className="md:col-span-4 rounded-2xl border border-[#232b3e] bg-[#121622] p-5 shadow-lg flex flex-col justify-between">
-              <div>
-                <h4 className="font-bold text-white text-sm mb-4">Thống kê chung</h4>
-
-                {/* Donut Chart SVG */}
-                <div className="relative flex items-center justify-center my-4">
-                  <svg className="w-40 h-40 transform -rotate-90" viewBox="0 0 120 120">
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r="48"
-                      stroke="#ec4899"
-                      strokeWidth="14"
-                      fill="none"
-                      opacity="0.9"
-                    />
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r="48"
-                      stroke="#8b5cf6"
-                      strokeWidth="14"
-                      fill="none"
-                      strokeDasharray="301.59"
-                      strokeDashoffset="54"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-xl font-extrabold text-white">10.250</span>
-                    <span className="text-xs text-slate-400 font-medium">Thí sinh</span>
-                  </div>
+          {/* Kết quả thật của mùa được chọn */}
+          {(() => {
+            const sv = seasonViews.find((v) => String(v.season.id) === selectedSummarySeason);
+            const finished = summaryPlayers.length;
+            const avgSolved = finished ? summaryPlayers.reduce((t, p) => t + p.completed, 0) / finished : 0;
+            const fullScore = summaryPlayers.filter((p) => p.completed === (sv?.problems.length || 4)).length;
+            const champion = summaryPlayers[0];
+            const stats = [
+              { label: 'Thí sinh tham gia', value: formatNumber(sv?.season.participants ?? 0) },
+              { label: 'Hoàn thành lượt thi', value: formatNumber(finished) },
+              { label: 'Số bài đúng trung bình', value: avgSolved.toFixed(1) },
+              { label: 'Làm đúng cả 4 bài', value: formatNumber(fullScore) },
+            ];
+            return (
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {stats.map((st) => (
+                    <div key={st.label} className="rounded-2xl border border-[#232b3e] bg-[#121622] p-5">
+                      <p className="text-xs text-slate-400">{st.label}</p>
+                      <p className="mt-2 text-2xl font-bold text-white">{st.value}</p>
+                    </div>
+                  ))}
                 </div>
 
-                {/* Legend matching Screen 5 */}
-                <div className="space-y-2 mt-4 pt-3 border-t border-[#1f283b] text-xs">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
-                      <span className="text-slate-300">Hoàn thành</span>
+                {champion && (
+                  <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 flex items-center gap-4">
+                    <Crown size={28} className="text-amber-300" />
+                    <div>
+                      <p className="text-xs text-amber-200/80">Hạng nhất</p>
+                      <p className="text-lg font-bold text-white">{champion.name}</p>
+                      <p className="text-xs text-slate-300">
+                        {champion.completed} bài đúng · {champion.submissions} lượt · {formatClock((champion.totalTimeMinutes ?? 0) * 60)}
+                      </p>
                     </div>
-                    <span className="font-bold text-white">8.420 (82.1%)</span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-pink-500" />
-                      <span className="text-slate-300">Bỏ thi</span>
-                    </div>
-                    <span className="font-bold text-white">1.830 (17.9%)</span>
-                  </div>
+                )}
+
+                <div className="rounded-2xl border border-[#232b3e] bg-[#121622] overflow-hidden">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[#232b3e] bg-[#181f2f]/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                        <th className="py-3 px-4 w-16 text-center">Hạng</th>
+                        <th className="py-3 px-4">Thí sinh</th>
+                        <th className="py-3 px-4 text-center">Bài đúng</th>
+                        <th className="py-3 px-4 text-center">Số lượt</th>
+                        <th className="py-3 px-4 text-right">Thời gian</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1f283b]">
+                      {summaryPlayers.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-10 text-center text-slate-400">Mùa giải này chưa có kết quả.</td>
+                        </tr>
+                      )}
+                      {summaryPlayers.map((p) => (
+                        <tr key={p.id}>
+                          <td className="py-3 px-4 text-center font-bold text-slate-300">{p.rank}</td>
+                          <td className="py-3 px-4 font-semibold text-white">{p.name}</td>
+                          <td className="py-3 px-4 text-center text-violet-300 font-bold">{p.completed}</td>
+                          <td className="py-3 px-4 text-center text-slate-300">{p.submissions}</td>
+                          <td className="py-3 px-4 text-right font-mono text-slate-300">
+                            {formatClock((p.totalTimeMinutes ?? 0) * 60)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            </div>
-
-            {/* Card 2: Thống kê theo tuần (Bar chart) */}
-            <div className="md:col-span-5 rounded-2xl border border-[#232b3e] bg-[#121622] p-5 shadow-lg flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-bold text-white text-sm">Thống kê theo tuần</h4>
-                  <div className="flex items-center gap-3 text-xs">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-purple-600" />
-                      <span className="text-slate-400">Tham gia</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-purple-300" />
-                      <span className="text-slate-400">Hoàn thành</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bar Chart SVG */}
-                <div className="relative w-full h-44 mt-2">
-                  <svg className="w-full h-full overflow-visible" viewBox="0 0 280 140">
-                    {/* Y lines */}
-                    <line x1="25" y1="20" x2="275" y2="20" stroke="#1f293d" strokeDasharray="3 3" />
-                    <line x1="25" y1="55" x2="275" y2="55" stroke="#1f293d" strokeDasharray="3 3" />
-                    <line x1="25" y1="90" x2="275" y2="90" stroke="#1f293d" strokeDasharray="3 3" />
-                    <line x1="25" y1="120" x2="275" y2="120" stroke="#1f293d" />
-
-                    <text x="18" y="24" fill="#64748b" fontSize="9" textAnchor="end">6k</text>
-                    <text x="18" y="59" fill="#64748b" fontSize="9" textAnchor="end">4k</text>
-                    <text x="18" y="94" fill="#64748b" fontSize="9" textAnchor="end">2k</text>
-                    <text x="18" y="124" fill="#64748b" fontSize="9" textAnchor="end">0k</text>
-
-                    {/* Tuần 1 */}
-                    <rect x="42" y="42" width="10" height="78" rx="2" fill="#7c3aed" />
-                    <rect x="54" y="60" width="10" height="60" rx="2" fill="#c4b5fd" />
-                    <text x="53" y="134" fill="#94a3b8" fontSize="9" textAnchor="middle">Tuần 1</text>
-
-                    {/* Tuần 2 */}
-                    <rect x="105" y="32" width="10" height="88" rx="2" fill="#7c3aed" />
-                    <rect x="117" y="52" width="10" height="68" rx="2" fill="#c4b5fd" />
-                    <text x="116" y="134" fill="#94a3b8" fontSize="9" textAnchor="middle">Tuần 2</text>
-
-                    {/* Tuần 3 */}
-                    <rect x="168" y="36" width="10" height="84" rx="2" fill="#7c3aed" />
-                    <rect x="180" y="58" width="10" height="62" rx="2" fill="#c4b5fd" />
-                    <text x="179" y="134" fill="#94a3b8" fontSize="9" textAnchor="middle">Tuần 3</text>
-
-                    {/* Tuần 4 */}
-                    <rect x="231" y="28" width="10" height="92" rx="2" fill="#7c3aed" />
-                    <rect x="243" y="48" width="10" height="72" rx="2" fill="#c4b5fd" />
-                    <text x="242" y="134" fill="#94a3b8" fontSize="9" textAnchor="middle">Tuần 4</text>
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 3: Kết quả nổi bật matching Screen 5 */}
-            <div className="md:col-span-3 rounded-2xl border border-[#232b3e] bg-[#121622] p-5 shadow-lg flex flex-col justify-between text-center relative overflow-hidden">
-              <div className="flex flex-col items-center justify-center py-3">
-                <h4 className="font-bold text-white text-sm mb-4 w-full text-left">Kết quả nổi bật</h4>
-
-                {/* Golden Laurel Wreath + Trophy */}
-                <div className="relative my-2">
-                  <div className="w-24 h-24 rounded-full bg-amber-400/10 flex items-center justify-center border border-amber-400/30 shadow-lg shadow-amber-400/10">
-                    <Trophy size={42} className="text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.5)]" />
-                  </div>
-                </div>
-
-                <div className="inline-block mt-3 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold">
-                  Giải Nhất
-                </div>
-
-                <div className="text-base font-bold text-white mt-2">Nguyễn Minh Anh</div>
-                <div className="text-xs text-slate-400 mt-1 font-semibold">Điểm số: 9.950</div>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1373,22 +1002,32 @@ export function AdminLeagueTab({
                 </div>
               </div>
 
-              {editingSeason && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Trạng thái</label>
-                    <select
-                      value={seasonStatusInput}
-                      onChange={(e) => setSeasonStatusInput(e.target.value as SeasonStatus)}
-                      className="w-full rounded-xl bg-[#181f2f] border border-[#2a354b] px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500 cursor-pointer"
-                    >
-                      <option value="upcoming">Sắp diễn ra</option>
-                      <option value="active">Đang diễn ra</option>
-                      <option value="completed">Đã kết thúc</option>
-                    </select>
-                  </div>
+              {/* Trạng thái tính tự động theo ngày; cấu hình số lượt + thời gian mỗi lượt */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Số lượt thi tối đa</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={seasonMaxAttemptsInput}
+                    onChange={(e) => setSeasonMaxAttemptsInput(Number(e.target.value) || 1)}
+                    className="w-full rounded-xl bg-[#181f2f] border border-[#2a354b] px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500"
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Thời gian mỗi lượt (phút)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={600}
+                    value={seasonTimeLimitInput}
+                    onChange={(e) => setSeasonTimeLimitInput(Number(e.target.value) || 90)}
+                    className="w-full rounded-xl bg-[#181f2f] border border-[#2a354b] px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-400">Trạng thái mùa giải (sắp diễn ra / đang diễn ra / đã kết thúc) được tính tự động theo ngày.</p>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-[#232b3e]">
                 <button

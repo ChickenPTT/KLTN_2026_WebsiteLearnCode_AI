@@ -22,7 +22,7 @@ function SeasonCard({ season }: { season: Season }) {
   return (
     <div className="season-card group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-violet-500/10">
       <div
-        className={`relative h-24 bg-gradient-to-br ${
+        className={`season-card-hero relative h-24 bg-gradient-to-br ${
           isCompleted
             ? 'from-slate-700 to-slate-900'
             : isUpcoming
@@ -71,17 +71,11 @@ function SeasonCard({ season }: { season: Season }) {
           {formatDateShort(season.startDate)} — {formatDateShort(season.endDate)}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="mt-4">
           <div className="season-card-statbox rounded-lg bg-slate-50 p-3">
             <p className="season-card-statlabel text-xs text-slate-400">Hạng cuối cùng</p>
             <p className="season-card-statval mt-0.5 text-lg font-bold text-slate-900">
               {season.userRank > 0 ? `#${season.userRank}` : '—'}
-            </p>
-          </div>
-          <div className="season-card-statbox rounded-lg bg-slate-50 p-3">
-            <p className="season-card-statlabel text-xs text-slate-400">Điểm cuối cùng</p>
-            <p className="season-card-points mt-0.5 text-lg font-bold text-violet-600">
-              {season.userPoints > 0 ? formatNumber(season.userPoints) : '—'}
             </p>
           </div>
         </div>

@@ -1,35 +1,77 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense, type ComponentType } from 'react';
 import type { AuthMode, TopicScore, View } from '@/types';
 import type { UserRole } from '@/data/mockAuth';
 import type { AdminTab, LeagueSubTab } from '@/pages/admin/admin.types';
 import { useAuth } from '@/hooks/useAuth.tsx';
+import { FullPageLoader } from '@/components/RequireAuth';
+// Trang vào đầu tiên: tải ngay cùng bundle chính
 import { LandingPage } from '@/pages/user/LandingPage';
 import { AuthPage } from '@/pages/user/AuthPage';
-import { OnboardingPage } from '@/pages/user/OnboardingPage';
-import { AssessmentPage } from '@/pages/user/AssessmentPage';
-import { QuizPage } from '@/pages/user/QuizPage';
-import { LeaguePage } from '@/pages/user/league/LeaguePage';
-import { ResultPage } from '@/pages/user/ResultPage';
-import PracticePage from '@/pages/user/PracticePage';
-import { TopicsPage } from '@/pages/user/TopicsPage';
-import { TopicDetailPage } from '@/pages/user/TopicDetailPage';
-import { ProfilePage } from '@/pages/user/ProfilePage';
-import { ProgressPage } from '@/pages/user/ProgressPage';
-import { HistoryPage } from '@/pages/user/HistoryPage';
-import { SettingsPage } from '@/pages/user/SettingsPage';
-import { ScoringGuidePage } from '@/pages/user/ScoringGuidePage';
-import { AdminPage } from '@/pages/admin/AdminPage';
-import { FlashcardsPage } from '@/pages/user/FlashcardsPage';
-import { FlashcardDetailPage } from '@/pages/user/FlashcardDetailPage';
-import { FlashcardLibraryPage } from '@/pages/user/FlashcardLibraryPage';
-import { CreateFlashcardSetPage } from '@/pages/user/CreateFlashcardSetPage';
-import { FlashcardMatchPage } from '@/pages/user/FlashcardMatchPage';
-import { AccessDeniedPage } from '@/pages/user/AccessDeniedPage';
+import { ResetPasswordPage } from '@/pages/user/ResetPasswordPage';
+import { OnboardingPage, SHOW_QUIZ_OPTION } from '@/pages/user/OnboardingPage';
+import { TOPIC_INFOS, getTopicBySlugOrName, type TopicInfo, type PracticeProblem } from '@/types';
 import { initTheme } from '@/lib/theme';
-import { TOPIC_INFOS, getTopicBySlugOrName, getTopicForProblem, type TopicInfo, type FlashcardItem } from '@/types';
-import { getProblemById, normalizeDifficulty } from '@/lib/problemService';
+import { isMultiDeck } from '@/lib/flashcardDeckIds';
+import { getCachedPublishedProblems } from '@/hooks/usePublishedProblems';
+import { AccessDeniedPage } from '@/pages/user/AccessDeniedPage';
+import { buildPath, currentPath, parseLegacyHash, parseLocation } from '@/lib/routes';
+import { isPreviewMode } from '@/lib/appMode';
+import { PreviewModeBar } from '@/components/PreviewModeBar';
+import { contestApi } from '@/lib/contestApi';
 
 const VIEW_KEY = 'current_view';
+const CONTEST_ATTEMPT_KEY = 'contest_attempt_id';
+const CHUNK_RELOAD_KEY = 'chunk_reload_once';
+
+/**
+ * Tải trang theo nhu cầu (code splitting). Mỗi trang thành một file JS riêng, chỉ tải khi người dùng mở trang đó.
+ * Nếu file cũ không còn trên server (vừa deploy bản mới) -> tải lại trang 1 lần để lấy bản mới.
+ */
+function lazyPage<P>(loader: () => Promise<ComponentType<P>>) {
+  return lazy(async () => {
+    try {
+      const Comp = await loader();
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      return { default: Comp };
+    } catch (err) {
+      if (!sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+        window.location.reload();
+      }
+      throw err;
+    }
+  });
+}
+
+const AssessmentPage = lazyPage(() => import('@/pages/user/AssessmentPage').then((m) => m.AssessmentPage));
+const QuizPage = lazyPage(() => import('@/pages/user/QuizPage').then((m) => m.QuizPage));
+const ResultPage = lazyPage(() => import('@/pages/user/ResultPage').then((m) => m.ResultPage));
+const PracticePage = lazyPage(() => import('@/pages/user/PracticePage').then((m) => m.default));
+const TopicsPage = lazyPage(() => import('@/pages/user/TopicsPage').then((m) => m.TopicsPage));
+const TopicDetailPage = lazyPage(() => import('@/pages/user/TopicDetailPage').then((m) => m.TopicDetailPage));
+const ProfilePage = lazyPage(() => import('@/pages/user/ProfilePage').then((m) => m.ProfilePage));
+const ProgressPage = lazyPage(() => import('@/pages/user/ProgressPage').then((m) => m.ProgressPage));
+const HistoryPage = lazyPage(() => import('@/pages/user/HistoryPage').then((m) => m.HistoryPage));
+const SettingsPage = lazyPage(() => import('@/pages/user/SettingsPage').then((m) => m.SettingsPage));
+const ScoringGuidePage = lazyPage(() => import('@/pages/user/ScoringGuidePage').then((m) => m.ScoringGuidePage));
+const AdminPage = lazyPage(() => import('@/pages/admin/AdminPage').then((m) => m.AdminPage));
+const FlashcardsPage = lazyPage(() => import('@/pages/user/FlashcardsPage').then((m) => m.FlashcardsPage));
+const FlashcardDetailPage = lazyPage(() => import('@/pages/user/FlashcardDetailPage').then((m) => m.FlashcardDetailPage));
+const FlashcardLibraryPage = lazyPage(() => import('@/pages/user/FlashcardLibraryPage').then((m) => m.FlashcardLibraryPage));
+const CreateFlashcardSetPage = lazyPage(() =>
+  import('@/pages/user/CreateFlashcardSetPage').then((m) => m.CreateFlashcardSetPage),
+);
+const LeaguePage = lazyPage(() => import('@/pages/user/league/LeaguePage').then((m) => m.LeaguePage));
+const ContestPage = lazyPage(() => import('@/pages/user/league/ContestPage').then((m) => m.ContestPage));
+const FlashcardMatchPage = lazyPage(() => import('@/pages/user/FlashcardMatchPage').then((m) => m.FlashcardMatchPage));
+
+/** Các trang học viên mới (chưa tự đánh giá) vẫn được vào */
+const ONBOARDING_ALLOWED_VIEWS: View[] = ['landing', 'auth', 'reset-password', 'onboarding', 'self-rate', 'quiz', 'result'];
+// Các trang phụ thuộc trạng thái đăng nhập -> hiện loader trong lúc khôi phục phiên (F5)
+const SESSION_DEPENDENT_VIEWS: View[] = [
+  'auth', 'admin', 'profile', 'settings', 'progress', 'history', 'create-flashcard', 'contest',
+  'onboarding', 'self-rate', 'quiz', 'result',
+];
 
 // ── CENTRAL ROUTE GUARD & ROLE-BASED ACCESS CONTROL (RBAC) ──
 function checkRouteAccess(
@@ -53,7 +95,7 @@ function checkRouteAccess(
   }
 
   // 2. Các trang bảo vệ yêu cầu đăng nhập (Profile, Settings, Progress, History, Create Flashcard)
-  const userProtectedViews: View[] = ['profile', 'settings', 'progress', 'history', 'create-flashcard'];
+  const userProtectedViews: View[] = ['profile', 'settings', 'progress', 'history', 'create-flashcard', 'contest'];
   if (userProtectedViews.includes(targetView)) {
     if (!user) {
       return { allowed: false, view: 'auth', authMode: 'login', redirectAfterLogin: targetView };
@@ -73,86 +115,32 @@ function checkRouteAccess(
   return { allowed: true, view: targetView };
 }
 
-// ── BROWSER HISTORY & HASH ROUTING HELPERS ──
-function buildHash(
-  v: View,
-  params?: {
-    problemId?: string;
-    topicSlug?: string;
-    authMode?: AuthMode;
-    adminTab?: AdminTab;
-    leagueSub?: LeagueSubTab;
-    seasonMode?: 'none' | 'edit' | 'view';
-    seasonId?: string;
-    flashcardSetId?: string;
-  },
-): string {
-  if (v === 'forbidden') return '#forbidden';
-  let hash = `#${v}`;
-  const queryParts: string[] = [];
-  if (v === 'topic-detail') {
-    if (params?.topicSlug) queryParts.push(`topic=${encodeURIComponent(params.topicSlug)}`);
-  } else if (v === 'practice') {
-    if (params?.problemId) queryParts.push(`problem=${encodeURIComponent(params.problemId)}`);
-    if (params?.topicSlug) queryParts.push(`topic=${encodeURIComponent(params.topicSlug)}`);
-  } else if (v === 'auth') {
-    if (params?.authMode) queryParts.push(`mode=${encodeURIComponent(params.authMode)}`);
-  } else if (v === 'admin') {
-    if (params?.adminTab) queryParts.push(`tab=${encodeURIComponent(params.adminTab)}`);
-    if (params?.adminTab === 'league') {
-      if (params?.leagueSub && params.leagueSub !== 'overview') {
-        queryParts.push(`sub=${encodeURIComponent(params.leagueSub)}`);
-      }
-      if (params?.seasonMode && params.seasonMode !== 'none') {
-        queryParts.push(`mode=${encodeURIComponent(params.seasonMode)}`);
-      }
-      if (params?.seasonId) {
-        queryParts.push(`season=${encodeURIComponent(params.seasonId)}`);
-      }
-    }
-  } else if (v === 'flashcard-detail' || v === 'flashcard-match') {
-    if (params?.flashcardSetId) queryParts.push(`set=${encodeURIComponent(params.flashcardSetId)}`);
-  }
-  if (queryParts.length > 0) hash += `?${queryParts.join('&')}`;
-  return hash;
+// Quy tắc địa chỉ (URL) của từng trang nằm trong src/lib/routes.ts
+
+/**
+ * Chu de tu URL: uu tien TOPIC_INFOS (co icon/mo ta), chu de la do giang vien tao (vd. "basic")
+ * thi dung the mac dinh — TopicDetailPage tu loc bai theo ten va dem so bai tu backend.
+ */
+function resolveTopic(slugOrName: string): TopicInfo {
+  const found = getTopicBySlugOrName(slugOrName);
+  if (found) return found;
+  const name = slugOrName.replace(/-/g, ' ');
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
+  return {
+    name: title,
+    slug: title.toLowerCase().replace(/\s+/g, '-'),
+    title,
+    icon: 'Code2',
+    description: `Các bài tập thuộc chủ đề ${title}.`,
+    problemCount: 0,
+    difficulties: { beginner: 0, basic: 0, intermediate: 0, advanced: 0, expert: 0 },
+  };
 }
 
-function parseHash(hashStr: string): {
-  view: View;
-  problemId?: string;
-  topicSlug?: string;
-  authMode?: AuthMode;
-  adminTab?: AdminTab;
-  leagueSub?: LeagueSubTab;
-  seasonMode?: 'edit' | 'view';
-  seasonId?: string;
-  flashcardSetId?: string;
-} {
-  const clean = hashStr.startsWith('#') ? hashStr.slice(1) : hashStr;
-  if (!clean) return { view: 'landing' };
-
-  const [viewPart, queryPart] = clean.split('?');
-  const view = (viewPart || 'landing') as View;
-
-  const params: Record<string, string> = {};
-  if (queryPart) {
-    queryPart.split('&').forEach((pair) => {
-      const [k, val] = pair.split('=');
-      if (k && val) params[k] = decodeURIComponent(val);
-    });
-  }
-
-  return {
-    view,
-    problemId: params.problem,
-    topicSlug: params.topic,
-    authMode: view === 'auth' ? (params.mode as AuthMode) : undefined,
-    adminTab: params.tab as AdminTab,
-    leagueSub: (params.sub as LeagueSubTab) || (params.tab === 'league' ? 'overview' : undefined),
-    seasonMode: view === 'admin' && (params.mode === 'edit' || params.mode === 'view') ? params.mode : undefined,
-    seasonId: params.season,
-    flashcardSetId: params.set,
-  };
+/** Chu de cua 1 bai: tra theo doi tuong bai, hoac theo id trong danh sach bai backend da tai (khong dung du lieu mau) */
+function topicForProblem(problem?: PracticeProblem | string): TopicInfo | undefined {
+  const prob = typeof problem === 'string' ? getCachedPublishedProblems().find((p) => p.id === problem) : problem;
+  return prob?.topic ? resolveTopic(prob.topic) : undefined;
 }
 
 function getInitialNavigationState(): {
@@ -177,32 +165,25 @@ function getInitialNavigationState(): {
   let selectedFlashcardSetId = 'fc-1';
 
   try {
-    let authUser: { role?: UserRole } | null = null;
-    const authSaved = sessionStorage.getItem('auth_user');
-    if (authSaved) {
-      authUser = JSON.parse(authSaved);
-    }
+    // Lúc mở trang CHƯA biết người dùng là ai: phiên được khôi phục bất đồng bộ qua /api/auth/refresh
+    // (access token chỉ nằm trong bộ nhớ). Vì vậy KHÔNG chạy route guard ở đây — giữ nguyên trang được
+    // yêu cầu; guard chạy lại một lần sau khi khôi phục phiên xong (xem effect "POST-RESTORE ROUTE GUARD").
+    // Trước đây đọc sessionStorage 'auth_user' (không còn nơi nào ghi) -> F5 luôn bị coi là chưa đăng nhập.
 
-    // 1. Check URL hash first with route guard validation
-    const hashData = parseHash(window.location.hash);
+    // 1. Đọc địa chỉ hiện tại (/practice/two-sum, /admin/users...; link cũ dạng #... vẫn đọc được)
+    const hashData = parseLocation(window.location);
     if (hashData.view && hashData.view !== 'landing') {
-      const guardResult = checkRouteAccess(hashData.view, authUser);
-      view = guardResult.view;
-      if (guardResult.authMode) authMode = guardResult.authMode;
-      if (guardResult.redirectAfterLogin) {
-        sessionStorage.setItem('redirect_after_login', guardResult.redirectAfterLogin);
-      }
+      view = hashData.view;
 
       if (hashData.problemId) {
         selectedProblemId = hashData.problemId;
-        const topicFromProb = getTopicForProblem(hashData.problemId);
+        const topicFromProb = topicForProblem(hashData.problemId);
         if (topicFromProb) selectedTopic = topicFromProb;
       }
       if (hashData.topicSlug) {
-        const found = getTopicBySlugOrName(hashData.topicSlug);
-        if (found) selectedTopic = found;
+        selectedTopic = resolveTopic(hashData.topicSlug);
       }
-      if (hashData.authMode && !guardResult.authMode) authMode = hashData.authMode;
+      if (hashData.authMode) authMode = hashData.authMode;
       if (hashData.adminTab) adminTab = hashData.adminTab;
       if (hashData.leagueSub) leagueSubTab = hashData.leagueSub;
       if (hashData.seasonMode) {
@@ -211,19 +192,9 @@ function getInitialNavigationState(): {
       }
       if (hashData.flashcardSetId) selectedFlashcardSetId = hashData.flashcardSetId;
     } else {
-      // 2. Fallback to Session Storage
-      if (authUser && (authUser.role === 'admin' || authUser.role === 'teacher')) {
-        const saved = sessionStorage.getItem(VIEW_KEY) as View | null;
-        view = saved && (saved === 'admin' || saved === 'profile') ? saved : 'admin';
-      } else {
-        const saved = sessionStorage.getItem(VIEW_KEY) as View | null;
-        if (saved && saved !== 'auth') {
-          const guard = checkRouteAccess(saved, authUser);
-          view = guard.allowed ? saved : (authUser ? 'topics' : 'landing');
-        } else if (authUser) {
-          view = 'topics';
-        }
-      }
+      // 2. Fallback to Session Storage (guard cũng để sau khi khôi phục phiên)
+      const saved = sessionStorage.getItem(VIEW_KEY) as View | null;
+      if (saved && saved !== 'auth') view = saved;
     }
   } catch {
     // ignore
@@ -247,23 +218,7 @@ function App() {
 
   const [view, setView] = useState<View>(initialState.view);
   const [authMode, setAuthMode] = useState<AuthMode>(initialState.authMode);
-  const [assessmentScores, setAssessmentScores] = useState<TopicScore[]>(() => {
-    try {
-      const stored = localStorage.getItem('user_assessment_scores');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          return parsed.map((item: any) => ({
-            topic: String(item.topic || ''),
-            level: (normalizeDifficulty(item.level) || item.level || 'beginner') as any,
-          }));
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  });
+  const [assessmentScores, setAssessmentScores] = useState<TopicScore[]>([]);
   const [selectedProblemId, setSelectedProblemId] = useState<string>(initialState.selectedProblemId);
   const [selectedTopic, setSelectedTopic] = useState<TopicInfo>(initialState.selectedTopic);
   const [adminTab, setAdminTab] = useState<AdminTab>(initialState.adminTab);
@@ -272,10 +227,8 @@ function App() {
   const [currentSeasonId, setCurrentSeasonId] = useState<string | undefined>(initialState.seasonId);
   const [selectedFlashcardSetId, setSelectedFlashcardSetId] = useState<string>(initialState.selectedFlashcardSetId);
   const [editingFlashcardSetId, setEditingFlashcardSetId] = useState<string | null>(null);
-  const [multiSetMatchCards, setMultiSetMatchCards] = useState<FlashcardItem[] | null>(null);
-  const [multiSetMatchTitle, setMultiSetMatchTitle] = useState<string>('');
 
-  const { user } = useAuth();
+  const { user, initializing, logout } = useAuth();
 
   // ── THEME INITIALIZATION & SYSTEM PREFERENCE LISTENER ──
   useEffect(() => {
@@ -295,10 +248,16 @@ function App() {
       seasonId?: string;
       flashcardSetId?: string;
     },
-    options?: { replace?: boolean },
+    options?: { replace?: boolean; previewRole?: UserRole | null },
   ) => {
-    // Evaluate Route Guard
-    const guard = checkRouteAccess(v, user);
+    // Evaluate Route Guard (cho phép PreviewModeBar truyền role mới vừa switch)
+    const userForGuard =
+      options?.previewRole !== undefined
+        ? options.previewRole
+          ? { role: options.previewRole }
+          : null
+        : user;
+    const guard = checkRouteAccess(v, userForGuard);
     let effectiveView = v;
     let effectiveAuthMode = params?.authMode ?? authMode;
 
@@ -338,7 +297,7 @@ function App() {
     const activeProblemId = params?.problemId ?? selectedProblemId;
     const activeTopic = params?.topic ?? selectedTopic;
 
-    const hashStr = buildHash(effectiveView, {
+    const hashStr = buildPath(effectiveView, {
       problemId: activeProblemId,
       topicSlug: activeTopic?.slug,
       authMode: effectiveAuthMode,
@@ -368,7 +327,7 @@ function App() {
       if (options?.replace || !guard.allowed) {
         window.history.replaceState(stateObj, '', hashStr);
       } else {
-        if (window.location.hash !== hashStr) {
+        if (currentPath() !== hashStr || window.location.hash) {
           window.history.pushState(stateObj, '', hashStr);
         } else {
           window.history.replaceState(stateObj, '', hashStr);
@@ -383,7 +342,7 @@ function App() {
 
   // ── POPSTATE LISTENER FOR ALL VIEWS & SUB-TAB NAVIGATION ──
   useEffect(() => {
-    const activeHash = buildHash(view, {
+    const activeHash = buildPath(view, {
       problemId: selectedProblemId,
       topicSlug: selectedTopic?.slug,
       authMode,
@@ -406,8 +365,8 @@ function App() {
       flashcardSetId: selectedFlashcardSetId,
     };
 
-    // Ensure initial entry in browser history stack is populated
-    if (!window.history.state || !window.history.state.view) {
+    // Lần đầu vào trang (hoặc link cũ còn dấu #): ghi state + đổi thanh địa chỉ sang dạng chuẩn
+    if (!window.history.state?.view || parseLegacyHash(window.location.hash)) {
       window.history.replaceState(activeState, '', activeHash);
     }
 
@@ -427,12 +386,11 @@ function App() {
         targetView = state.view;
         if (state.problemId) {
           targetProblemId = state.problemId;
-          const topicFromProb = getTopicForProblem(state.problemId);
+          const topicFromProb = topicForProblem(state.problemId);
           if (topicFromProb) targetTopic = topicFromProb;
         }
         if (state.topicSlug) {
-          const found = getTopicBySlugOrName(state.topicSlug);
-          if (found) targetTopic = found;
+          targetTopic = resolveTopic(state.topicSlug);
         }
         if (state.authMode) targetAuthMode = state.authMode;
         if (state.adminTab) targetAdminTab = state.adminTab;
@@ -441,17 +399,16 @@ function App() {
         if (state.seasonId) targetSeasonId = state.seasonId;
         if (state.flashcardSetId) targetFlashcardSetId = state.flashcardSetId;
       } else {
-        // Fallback: parse window.location.hash if state is empty
-        const parsed = parseHash(window.location.hash);
+        // Không có state (vd. bấm link "#topics" cũ, gõ tay địa chỉ) -> đọc từ địa chỉ
+        const parsed = parseLocation(window.location);
         targetView = parsed.view;
         if (parsed.problemId) {
           targetProblemId = parsed.problemId;
-          const topicFromProb = getTopicForProblem(parsed.problemId);
+          const topicFromProb = topicForProblem(parsed.problemId);
           if (topicFromProb) targetTopic = topicFromProb;
         }
         if (parsed.topicSlug) {
-          const found = getTopicBySlugOrName(parsed.topicSlug);
-          if (found) targetTopic = found;
+          targetTopic = resolveTopic(parsed.topicSlug);
         }
         if (parsed.authMode) targetAuthMode = parsed.authMode;
         if (parsed.adminTab) targetAdminTab = parsed.adminTab;
@@ -469,7 +426,7 @@ function App() {
         if (guard.redirectAfterLogin) {
           sessionStorage.setItem('redirect_after_login', guard.redirectAfterLogin);
         }
-        const safeHash = buildHash(targetView, { authMode: targetAuthMode });
+        const safeHash = buildPath(targetView, { authMode: targetAuthMode });
         window.history.replaceState({ view: targetView, authMode: targetAuthMode }, '', safeHash);
       }
 
@@ -494,6 +451,28 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [user, view, selectedProblemId, selectedTopic, authMode, adminTab, leagueSubTab, seasonConfigMode, currentSeasonId, selectedFlashcardSetId]);
 
+  // ── POST-RESTORE ROUTE GUARD ──
+  // Chạy sau khi /api/auth/refresh khôi phục phiên xong (và mỗi khi user/view đổi):
+  // - Đã đăng nhập mà đang ở trang login -> về đúng trang định vào trước đó (redirect_after_login)
+  // - Chưa đăng nhập mà vào trang cần đăng nhập -> sang login, nhớ trang để quay lại
+  useEffect(() => {
+    if (initializing) return;
+    if (view === 'auth' && user) {
+      const target = sessionStorage.getItem('redirect_after_login') as View | null;
+      sessionStorage.removeItem('redirect_after_login');
+      if (target && target !== 'auth' && checkRouteAccess(target, user).allowed) {
+        nav(target, {}, { replace: true });
+        return;
+      }
+    }
+    const guard = checkRouteAccess(view, user);
+    if (!guard.allowed && guard.view !== view) {
+      if (guard.redirectAfterLogin) sessionStorage.setItem('redirect_after_login', guard.redirectAfterLogin);
+      nav(guard.view, guard.authMode ? { authMode: guard.authMode } : {}, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initializing, user, view]);
+
   // ── ADMIN / TEACHER AUTOMATIC REDIRECT GUARD ──
   useEffect(() => {
     if (user && (user.role === 'admin' || user.role === 'teacher')) {
@@ -503,18 +482,37 @@ function App() {
     }
   }, [user, view]);
 
+  // ── ONBOARDING GUARDS (tự đánh giá bắt buộc) ──
+  useEffect(() => {
+    if (initializing) return;
+
+    // Bài kiểm tra nhỏ đang ẩn -> #quiz chuyển sang tự đánh giá
+    if (view === 'quiz' && !SHOW_QUIZ_OPTION) {
+      nav('self-rate', {}, { replace: true });
+      return;
+    }
+
+    // Các bước đánh giá cần đăng nhập
+    if (!user && (view === 'onboarding' || view === 'self-rate' || view === 'quiz' || view === 'result')) {
+      nav('auth', { authMode: 'login' }, { replace: true });
+      return;
+    }
+
+    // Học viên mới chưa tự đánh giá -> không vào được các trang học tập
+    if (user?.role === 'student' && user.isNewUser && !ONBOARDING_ALLOWED_VIEWS.includes(view)) {
+      nav('onboarding', {}, { replace: true });
+    }
+  }, [user, view, initializing]);
+
   // Quick navigation shortcuts
   const goLanding = () => nav('landing');
   const goAuth = (m: AuthMode) => nav('auth', { authMode: m });
   const goOnboarding = () => nav('onboarding');
   const goPractice = (problemId?: string) => {
-    let topicForProblem: TopicInfo | undefined;
-    if (problemId) {
-      topicForProblem = getTopicForProblem(problemId);
-    }
+    const problemTopic = problemId ? topicForProblem(problemId) : undefined;
     nav('practice', {
       problemId,
-      topic: topicForProblem ?? selectedTopic,
+      topic: problemTopic ?? selectedTopic,
     });
   };
   const goTopics = () => nav('topics');
@@ -528,22 +526,33 @@ function App() {
   const goFlashcards = () => nav('flashcards');
   const goFlashcardLibrary = () => nav('flashcard-library');
   const goLeague = () => nav('league');
+  // Lượt thi đang làm: lưu id để tải lại trang (F5) vẫn vào đúng lượt
+  const [contestAttemptId, setContestAttemptId] = useState<number | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(CONTEST_ATTEMPT_KEY);
+      return raw ? Number(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const goContest = (attemptId: number) => {
+    setContestAttemptId(attemptId);
+    try {
+      sessionStorage.setItem(CONTEST_ATTEMPT_KEY, String(attemptId));
+    } catch {
+      // ignore
+    }
+    nav('contest');
+  };
   const goCreateFlashcardSet = (setId?: unknown) => {
     const validId = typeof setId === 'string' && setId.trim().length > 0 ? setId.trim() : null;
     setEditingFlashcardSetId(validId);
     nav('create-flashcard', validId ? { flashcardSetId: validId } : undefined);
   };
-  const handleSelectFlashcardSet = (setId: string) => {
-    setMultiSetMatchCards(null);
-    setMultiSetMatchTitle('');
-    nav('flashcard-detail', { flashcardSetId: setId });
-  };
-  const handleStartMultiSetPractice = (cards: FlashcardItem[], title: string) => {
-    setMultiSetMatchCards(cards);
-    setMultiSetMatchTitle(title);
-    nav('flashcard-match');
-  };
+  const handleSelectFlashcardSet = (setId: string) => nav('flashcard-detail', { flashcardSetId: setId });
   const goFlashcardMatch = (setId?: string) => nav('flashcard-match', setId ? { flashcardSetId: setId } : undefined);
+  // Ôn luyện tổng hợp: nhiều bộ được truyền qua cùng tham số, ngăn bởi dấu phẩy ("12,15,20")
+  const goFlashcardMatchMulti = (setIds: string[]) => nav('flashcard-match', { flashcardSetId: setIds.join(',') });
 
   // "Bắt đầu luyện tập"
   const goStartPractice = () => {
@@ -573,20 +582,44 @@ function App() {
 
   const handleAssessmentComplete = (scores: TopicScore[]) => {
     setAssessmentScores(scores);
-    try {
-      localStorage.setItem('user_assessment_scores', JSON.stringify(scores));
-    } catch {
-      // ignore
-    }
     nav('result');
   };
 
+  // Preview Mode: mở trực tiếp /contest khi chưa có attemptId -> tự tạo lượt mô phỏng
+  useEffect(() => {
+    if (!isPreviewMode || view !== 'contest' || contestAttemptId || !user) return;
+    let cancelled = false;
+    contestApi
+      .start()
+      .then((attempt) => {
+        if (!cancelled) {
+          setContestAttemptId(attempt.id);
+          try {
+            sessionStorage.setItem(CONTEST_ATTEMPT_KEY, String(attempt.id));
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [view, contestAttemptId, user]);
+
+  // Đang khôi phục phiên sau F5: trang cần đăng nhập (và trang login) chờ thay vì nháy form đăng nhập
+  if (initializing && SESSION_DEPENDENT_VIEWS.includes(view)) {
+    return <FullPageLoader />;
+  }
+
+  const renderView = () => {
   // ── Auth ──────────────────────────────────────────────────────────────────
   if (view === 'auth') {
     return (
       <AuthPage
         onBack={goLanding}
         initialMode={authMode}
+        onModeChange={(m) => nav('auth', { authMode: m }, { replace: true })}
         onLoginSuccess={(isNewUser?: boolean, role?: UserRole) => {
           const redirectTarget = sessionStorage.getItem('redirect_after_login') as View | null;
           sessionStorage.removeItem('redirect_after_login');
@@ -612,6 +645,20 @@ function App() {
               nav('topics', {}, { replace: true });
             }
           }
+        }}
+      />
+    );
+  }
+
+  // ── Đặt lại mật khẩu (mở từ link trong email) ─────────────────────────────
+  if (view === 'reset-password') {
+    return (
+      <ResetPasswordPage
+        onBack={goLanding}
+        onGoLogin={() => nav('auth', { authMode: 'login' }, { replace: true })}
+        onResetDone={async () => {
+          // Backend đã đăng xuất mọi phiên -> xóa luôn phiên đang có trên máy này
+          if (user) await logout();
         }}
       />
     );
@@ -654,7 +701,7 @@ function App() {
   if (view === 'self-rate') {
     return (
       <AssessmentPage
-        onBack={() => nav('onboarding')}
+        onBack={() => (user?.isNewUser ? nav('onboarding') : goProgress())}
         onComplete={handleAssessmentComplete}
         onGoLanding={goLanding}
         onGoTopics={goTopics}
@@ -665,7 +712,8 @@ function App() {
   }
 
   // ── Quiz ──────────────────────────────────────────────────────────────────
-  if (view === 'quiz') {
+  // Đang ẩn (SHOW_QUIZ_OPTION = false) — giữ code để bật lại khi cần
+  if (view === 'quiz' && SHOW_QUIZ_OPTION) {
     return (
       <QuizPage
         onBack={() => nav('onboarding')}
@@ -694,8 +742,29 @@ function App() {
         onGoSettings={goSettings}
         onLoggedOut={handleLoggedOut}
         onGoPractice={goPractice}
+        onGoContest={goContest}
       />
     );
+  }
+
+  // ── Contest / Làm bài thi đấu ─────────────────────────────────────────────
+  if (view === 'contest') {
+    if (!contestAttemptId) {
+      return (
+        <LeaguePage
+          onGoLanding={goLanding}
+          onGoAuth={goAuth}
+          onGoTopics={goTopics}
+          onGoProfile={goProfile}
+          onGoProgress={goProgress}
+          onGoHistory={goHistory}
+          onGoSettings={goSettings}
+          onLoggedOut={handleLoggedOut}
+          onGoContest={goContest}
+        />
+      );
+    }
+    return <ContestPage attemptId={contestAttemptId} onBack={goLeague} />;
   }
 
   // ── Result → dẫn sang TopicsPage ─────────────────────────────────────────
@@ -765,8 +834,7 @@ function App() {
     return (
       <PracticePage
         onBack={(currentProblem) => {
-          const prob = currentProblem || (selectedProblemId ? getProblemById(selectedProblemId) : undefined);
-          const targetTopic = prob ? getTopicForProblem(prob) : selectedTopic;
+          const targetTopic = topicForProblem(currentProblem ?? selectedProblemId) ?? selectedTopic;
           if (targetTopic) {
             nav('topic-detail', { topic: targetTopic });
           } else {
@@ -774,32 +842,7 @@ function App() {
           }
         }}
         initialProblemId={selectedProblemId}
-        onProblemChange={(newProb) => {
-          setSelectedProblemId(newProb.id);
-          const targetTopic = getTopicForProblem(newProb);
-          if (targetTopic) {
-            setSelectedTopic(targetTopic);
-          }
-          const hashStr = buildHash('practice', {
-            problemId: newProb.id,
-            topicSlug: targetTopic?.slug ?? selectedTopic.slug,
-          });
-          try {
-            window.history.replaceState(
-              {
-                view: 'practice',
-                problemId: newProb.id,
-                topicSlug: targetTopic?.slug ?? selectedTopic.slug,
-                authMode,
-                adminTab,
-              },
-              '',
-              hashStr,
-            );
-          } catch {
-            // ignore
-          }
-        }}
+        onGoPractice={goPractice}
         onGoLanding={goLanding}
         onGoAuth={goAuth}
         onGoTopics={goTopics}
@@ -871,6 +914,7 @@ function App() {
         onGoProgress={goProgress}
         onGoHistory={goHistory}
         onGoScoringGuide={goScoringGuide}
+        onGoSelfRate={() => nav('self-rate')}
         onGoAdmin={() => goAdmin('dashboard')}
         onGoSettings={goSettings}
         onGoLeague={goLeague}
@@ -1048,7 +1092,6 @@ function App() {
         onGoLeague={goLeague}
         onLoggedOut={handleLoggedOut}
         onSelectSet={handleSelectFlashcardSet}
-        onStartMultiSetPractice={handleStartMultiSetPractice}
         onBack={goLanding}
         initialTab="explore"
       />
@@ -1076,6 +1119,7 @@ function App() {
         onLoggedOut={handleLoggedOut}
         onSelectSet={handleSelectFlashcardSet}
         onGoMatch={goFlashcardMatch}
+        onGoMatchMulti={goFlashcardMatchMulti}
       />
     );
   }
@@ -1135,18 +1179,11 @@ function App() {
     return (
       <FlashcardMatchPage
         setId={selectedFlashcardSetId}
-        customCards={multiSetMatchCards || undefined}
-        customTitle={multiSetMatchTitle || undefined}
-        isMultiSetMode={Boolean(multiSetMatchCards && multiSetMatchCards.length > 0)}
-        onBack={() => {
-          if (multiSetMatchCards) {
-            setMultiSetMatchCards(null);
-            setMultiSetMatchTitle('');
-            goFlashcards();
-          } else {
-            nav('flashcard-detail', { flashcardSetId: selectedFlashcardSetId });
-          }
-        }}
+        onBack={() =>
+          isMultiDeck(selectedFlashcardSetId)
+            ? goFlashcardLibrary()
+            : nav('flashcard-detail', { flashcardSetId: selectedFlashcardSetId })
+        }
         onAuth={goAuth}
         onGoLanding={goLanding}
         onGoTopics={goTopics}
@@ -1178,6 +1215,32 @@ function App() {
       onLoggedOut={handleLoggedOut}
     />
   );
+  };
+
+  return (
+    <>
+      {renderView()}
+      {isPreviewMode && (
+        <PreviewModeBar
+          currentView={view}
+          currentAdminTab={adminTab}
+          currentLeagueSub={leagueSubTab}
+          currentSeasonMode={seasonConfigMode}
+          onNavigate={(v, params, previewRole) => nav(v, params, { previewRole })}
+          onGoContest={goContest}
+        />
+      )}
+    </>
+  );
 }
 
-export default App;
+/** Hiện "Đang tải..." trong lúc file JS của trang được tải về lần đầu */
+function AppWithSuspense() {
+  return (
+    <Suspense fallback={<FullPageLoader />}>
+      <App />
+    </Suspense>
+  );
+}
+
+export default AppWithSuspense;

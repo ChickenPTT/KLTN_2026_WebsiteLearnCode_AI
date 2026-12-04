@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Trophy,
   Calendar,
@@ -26,7 +26,7 @@ import {
   ChevronDown,
   RotateCcw,
   Copy,
-  ExternalLink,
+  ExternalLink, Code2,
 } from 'lucide-react';
 import type { Season, SeasonStatus } from '@/pages/user/league/types';
 import {
@@ -38,91 +38,130 @@ import {
   LEVEL_OPTIONS,
 } from '@/types';
 import { normalizeDifficulty } from '@/lib/difficulty';
-import { getStoredProblems, normalizeProblem } from '@/lib/problemService';
+import { problemsApi, type AdminProblem, type BackendTemplate } from '@/lib/problemsApi';
+import { templatesApi } from '@/lib/api';
+import {
+  adminContestApi,
+  errorText,
+  isoToDateInput,
+  toUiSeason,
+  type AdminPoolProblem,
+  type AdminSeasonView,
+} from '@/lib/adminContestApi';
 
 interface AdminSeasonConfigPageProps {
   season: Season | null;
+  /** Dữ liệu backend của mùa (số lượt, thời gian, đã có người thi chưa) */
+  seasonView?: AdminSeasonView | null;
   isReadOnly?: boolean;
   onBack?: () => void;
+  /** Lưu thông tin mùa lên backend; trả về mùa sau khi lưu */
   onSaveSeason: (data: {
-    id: string;
     name: string;
     startDate: string;
     endDate: string;
-    status: SeasonStatus;
-    participants: number;
-    problems: PracticeProblem[];
-  }) => void;
+    maxAttempts: number;
+    timeLimitMinutes: number;
+  }) => Promise<AdminSeasonView>;
+  onSaved?: () => void;
   onLogActivity?: (action: 'CREATE' | 'UPDATE' | 'DELETE' | 'TOGGLE', target: string) => void;
+}
+
+const PROBLEMS_PER_SEASON = 4;
+
+// Bài trong kho đề (backend) -> kiểu PracticeProblem mà giao diện đang dùng; isPublic = đang được chọn làm đề
+function poolToProblem(p: AdminPoolProblem, verified: boolean): PracticeProblem {
+  return {
+    id: String(p.problemId),
+    title: p.title,
+    topic: p.topic ?? 'Khác',
+    difficulty: normalizeDifficulty(p.level, 'intermediate'),
+    description: p.statement ?? '',
+    examples: (p.samples ?? []).map((s) => ({ input: s.input, output: s.expectedOutput })),
+    starterCode: '',
+    language: 'java',
+    constraints: [`${p.testCaseCount} test case`],
+    isPublic: p.selected,
+    isAiGenerated: p.sourceType === 'AI_GENERATED',
+    isVerified: verified,
+    updatedAt: p.createdAt?.slice(0, 10),
+    referenceSolution: p.referenceSolution ?? undefined,
+  };
 }
 
 export function AdminSeasonConfigPage({
   season,
+  seasonView,
   isReadOnly = false,
   onBack,
   onSaveSeason,
+  onSaved,
   onLogActivity,
 }: AdminSeasonConfigPageProps) {
-  // ── Season Core State ──────────────────────────────────────────
-  const [seasonName, setSeasonName] = useState(season?.name || 'Mùa Giải Vinh Quang 2025');
-  const [seasonStatus, setSeasonStatus] = useState<SeasonStatus>(season?.status || 'active');
-  const [seasonStart, setSeasonStart] = useState(() => {
-    if (season?.startDate) {
-      try {
-        return new Date(season.startDate).toISOString().split('T')[0];
-      } catch {
-        // ignore
-      }
-    }
-    return '2025-11-01';
-  });
-  const [seasonEnd, setSeasonEnd] = useState(() => {
-    if (season?.endDate) {
-      try {
-        return new Date(season.endDate).toISOString().split('T')[0];
-      } catch {
-        // ignore
-      }
-    }
-    return '2025-12-31';
-  });
+  const seasonId = season ? Number(season.id) : null;
+  const locked = !!seasonView?.hasAttempts; // đã có người thi -> không đổi đề
 
-  // ── Left Column: Generator Form State ─────────────────────────
+  // ── Season Core State ──────────────────────────────────────────
+  const today = new Date().toISOString().slice(0, 10);
+  const [seasonName, setSeasonName] = useState(season?.name || '');
+  // Trạng thái tính tự động theo ngày (chỉ hiển thị)
+  const [seasonStatus, setSeasonStatus] = useState<SeasonStatus>(season?.status || 'upcoming');
+  const [seasonStart, setSeasonStart] = useState(season?.startDate ? isoToDateInput(season.startDate) : today);
+  const [seasonEnd, setSeasonEnd] = useState(season?.endDate ? isoToDateInput(season.endDate) : today);
+  const maxAttempts = seasonView?.season.maxAttempts ?? 3;
+  const timeLimitMinutes = seasonView?.season.timeLimitMinutes ?? 90;
+
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
+  const showToast = (text: string, type: 'success' | 'info' | 'error' = 'success') => {
+    setToastMessage({ text, type });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // ── Left Column: Generator Form State (template thật từ DB) ───
   const [genTopic, setGenTopic] = useState<string>('Array');
-  const [genTemplate, setGenTemplate] = useState<string>('tpl-1');
+  const [genTemplate, setGenTemplate] = useState<string>('');
   const [genMode, setGenMode] = useState<'variant_input_output' | 'new_problem'>('variant_input_output');
   const [genCount, setGenCount] = useState<number>(4);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [allTemplates, setAllTemplates] = useState<BackendTemplate[]>([]);
 
-  const templateOptions = [
-    { id: 'tpl-1', title: 'Template cơ bản - Tìm kiếm tuyến tính' },
-    { id: 'tpl-2', title: 'Template nâng cao - Tối ưu bộ nhớ' },
-    { id: 'tpl-3', title: 'Template thực tế - Bài toán kinh tế' },
-    { id: 'tpl-4', title: 'Template nâng cao - Thuật toán đồ thị & BFS' },
-  ];
+  useEffect(() => {
+    templatesApi.list().then((list) => setAllTemplates(list as unknown as BackendTemplate[])).catch(() => setAllTemplates([]));
+  }, []);
 
-  // ── Right Column: Problems State ──────────────────────────────
-  const seasonStorageKey = `app_season_problems_${season?.id || 'draft'}`;
+  const templateOptions = useMemo(
+    () =>
+      allTemplates
+        .filter((t) => (t.topic?.name ?? 'Khác').toLowerCase() === genTopic.toLowerCase())
+        .map((t) => ({ id: String(t.id), title: `${t.name} (${t.level})` })),
+    [allTemplates, genTopic],
+  );
 
-  const [problems, setProblems] = useState<PracticeProblem[]>(() => {
-    try {
-      const saved = localStorage.getItem(seasonStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeProblem);
-      }
-    } catch {
-      // ignore
+  useEffect(() => {
+    if (!templateOptions.some((t) => t.id === genTemplate)) setGenTemplate(templateOptions[0]?.id ?? '');
+  }, [templateOptions, genTemplate]);
+
+  // ── Right Column: Kho đề của mùa (backend) ────────────────────
+  const [problems, setProblems] = useState<PracticeProblem[]>([]);
+  const [verifiedIds, setVerifiedIds] = useState<Set<string>>(new Set());
+
+  const reloadPool = useCallback(async () => {
+    if (!seasonId) {
+      setProblems([]);
+      return;
     }
-    // Initial sample problems for display
-    const defaults = getStoredProblems().slice(0, 4);
-    return defaults.map((p, idx) => ({
-      ...p,
-      isAiGenerated: idx % 2 === 0,
-      isVerified: idx === 0,
-      isPublic: idx < 2,
-    }));
-  });
+    try {
+      const pool = await adminContestApi.pool(seasonId);
+      setProblems(pool.map((p) => poolToProblem(p, verifiedIds.has(String(p.problemId)))));
+    } catch (e) {
+      showToast(errorText(e, 'Không tải được kho đề.'), 'error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seasonId]);
+
+  useEffect(() => {
+    reloadPool();
+  }, [reloadPool]);
 
   // Filters for Right Column
   const [tabType, setTabType] = useState<'recent' | 'approved'>('recent');
@@ -132,162 +171,186 @@ export function AdminSeasonConfigPage({
   const [filterStatus, setFilterStatus] = useState<'all' | 'public' | 'draft'>('all');
 
   // Modal States
-  const [previewProblem, setPreviewProblem] = useState<PracticeProblem | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [editingProblem, setEditingProblem] = useState<PracticeProblem | null>(null);
-  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
-
-  const showToast = (text: string, type: 'success' | 'info' | 'error' = 'success') => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3500);
+  const [
+      previewProblem, setPreviewProblem] = useState<PracticeProblem | null>(null);
+  // "Thêm bài" = chọn bài có sẵn (đã có test case) từ ngân hàng đề luyện tập -> sao chép vào kho đề của mùa
+  const [showAddModal, setShowAddModalState] = useState(false);
+  const [bank, setBank] = useState<AdminProblem[]>([]);
+  const [bankSearch, setBankSearch] = useState('');
+  const [addingId, setAddingId] = useState<number | null>(null);
+  const setShowAddModal = (open: boolean) => {
+    if (open && !seasonId) {
+      showToast('Hãy lưu thông tin mùa giải trước khi thêm bài.', 'error');
+      return;
+    }
+    if (open && locked) {
+      showToast('Mùa giải đã có người thi, không thể thêm đề.', 'error');
+      return;
+    }
+    setShowAddModalState(open);
+    if (open) {
+      problemsApi
+        .listAll()
+        .then((list) => setBank(list.filter((x) => ((x as unknown as { testCaseCount?: number }).testCaseCount ?? 0) > 0)))
+        .catch((e) => showToast(errorText(e, 'Không tải được ngân hàng đề.'), 'error'));
+    }
+  };
+  const handleAddFromBank = async (problemId: number) => {
+    if (!seasonId) return;
+    setAddingId(problemId);
+    try {
+      await adminContestApi.addFromBank(seasonId, problemId);
+      await reloadPool();
+      showToast('Đã thêm bài vào kho đề của mùa giải.', 'success');
+    } catch (e) {
+      showToast(errorText(e, 'Không thêm được bài.'), 'error');
+    } finally {
+      setAddingId(null);
+    }
   };
 
   // ── Handlers ──────────────────────────────────────────────────
   const handleResetSeason = () => {
     if (isReadOnly) return;
-    setSeasonName(season?.name || 'Mùa Giải Vinh Quang 2025');
-    setSeasonStatus(season?.status || 'active');
-    setSeasonStart(season?.startDate ? new Date(season.startDate).toISOString().split('T')[0] : '2025-11-01');
-    setSeasonEnd(season?.endDate ? new Date(season.endDate).toISOString().split('T')[0] : '2025-12-31');
+    setSeasonName(season?.name || '');
+    setSeasonStart(season?.startDate ? isoToDateInput(season.startDate) : today);
+    setSeasonEnd(season?.endDate ? isoToDateInput(season.endDate) : today);
+    reloadPool();
     showToast('Đã đặt lại thông tin mùa giải về ban đầu', 'info');
   };
 
-  const handleSaveSeasonConfig = () => {
+  const handleSaveSeasonConfig = async () => {
     if (isReadOnly) return;
     if (!seasonName.trim()) {
       showToast('Vui lòng nhập tên mùa giải', 'error');
       return;
     }
-
-    try {
-      localStorage.setItem(seasonStorageKey, JSON.stringify(problems));
-    } catch {
-      // ignore
+    if (seasonEnd < seasonStart) {
+      showToast('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu', 'error');
+      return;
     }
-
-    const payload = {
-      id: season?.id || `season-${Date.now()}`,
-      name: seasonName.trim(),
-      startDate: new Date(seasonStart).toISOString(),
-      endDate: new Date(seasonEnd).toISOString(),
-      status: seasonStatus,
-      participants: season?.participants || 0,
-      problems,
-    };
-
-    onSaveSeason(payload);
-    onLogActivity?.('UPDATE', `Cấu hình mùa giải: ${seasonName}`);
-    showToast('✓ Đã lưu thay đổi mùa giải và đề thi thành công!', 'success');
-  };
-
-  const handleGenerateExam = () => {
-    if (isReadOnly) return;
-    setIsGenerating(true);
-
-    setTimeout(() => {
-      const levels: SkillLevel[] = ['beginner', 'basic', 'intermediate', 'advanced', 'expert'];
-      const isVariant = genMode === 'variant_input_output';
-
-      const generated: PracticeProblem[] = Array.from({ length: genCount }).map((_, idx) => {
-        const diff = levels[idx % levels.length];
-        const now = Date.now() + idx;
-        const title = isVariant
-          ? `${genTopic}: Biến thể Testcase #${idx + 1} (${LEVEL_LABELS[diff]})`
-          : `Đề AI ${idx + 1}: ${genTopic} (${LEVEL_LABELS[diff]})`;
-
-        return {
-          id: `ai-gen-${now}`,
-          title,
-          topic: genTopic,
-          difficulty: diff,
-          description: isVariant
-            ? `[Biến thể từ Template] Bài toán được kế thừa cấu trúc thuật toán ${genTopic}. Bộ Testcases Input/Output được AI tạo mới ngẫu nhiên để phục vụ thi đấu xếp hạng.`
-            : `[Đề thi sáng tác mới AI] Bài toán hoàn toàn mới thuộc chủ đề ${genTopic}, mức độ ${LEVEL_LABELS[diff]}. Yêu cầu tối ưu thuật toán và vượt qua các test case ẩn.`,
-          examples: [
-            {
-              input: `nums = [${idx * 3 + 2}, ${idx * 4 + 7}, ${idx * 2 + 11}], target = ${(idx + 2) * 9}`,
-              output: `[0, 1]`,
-              explanation: `Phần tử đầu tiên và thứ hai thỏa mãn điều kiện đề bài.`,
-            },
-          ],
-          starterCode: `class Solution {\n    public int solve(int[] nums) {\n        // Viết mã nguồn tối ưu tại đây\n        return 0;\n    }\n}`,
-          starterCodes: {
-            java: `class Solution {\n    public int solve(int[] nums) {\n        // Viết mã nguồn tối ưu tại đây\n        return 0;\n    }\n}`,
-            python: `class Solution:\n    def solve(self, nums: list[int]) -> int:\n        # Viết mã nguồn Python tại đây\n        return 0`,
-          },
-          language: 'java',
-          constraints: ['1 ≤ nums.length ≤ 10⁵', 'Thời gian thực thi < 1000ms'],
-          isPublic: false,
-          isAiGenerated: true,
-          isVerified: false,
-          updatedAt: new Date().toISOString().split('T')[0],
-        };
+    const selected = problems.filter((p) => p.isPublic).map((p) => Number(p.id));
+    if (selected.length !== 0 && selected.length !== PROBLEMS_PER_SEASON) {
+      showToast(`Cần chọn đúng ${PROBLEMS_PER_SEASON} bài làm đề thi (đang chọn ${selected.length}).`, 'error');
+      return;
+    }
+    try {
+      const view = await onSaveSeason({
+        name: seasonName.trim(),
+        startDate: seasonStart,
+        endDate: seasonEnd,
+        maxAttempts,
+        timeLimitMinutes,
       });
-
-      setProblems((prev) => [...generated, ...prev]);
-      setIsGenerating(false);
-      showToast(`🎉 AI đã sinh thành công ${genCount} bài tập mới cho mùa giải!`, 'success');
-      onLogActivity?.('CREATE', `AI sinh ${genCount} bài tập cho mùa giải`);
-    }, 1000);
+      setSeasonStatus(toUiSeason(view).status);
+      const current = view.problems.map((p) => p.problemId).sort().join(',');
+      if (seasonId && selected.length === PROBLEMS_PER_SEASON && !locked && current !== [...selected].sort().join(',')) {
+        await adminContestApi.setProblems(seasonId, selected);
+        onLogActivity?.('UPDATE', `Chọn ${PROBLEMS_PER_SEASON} đề thi cho mùa: ${seasonName}`);
+      }
+      onSaved?.();
+      await reloadPool();
+      showToast('✓ Đã lưu mùa giải và đề thi thành công!', 'success');
+    } catch (e) {
+      showToast(errorText(e, 'Không lưu được mùa giải.'), 'error');
+    }
   };
 
+  // Sinh đề thật: mỗi bài 1 lần gọi API (lời giải mẫu chạy qua Judge0)
+  const handleGenerateExam = async () => {
+    if (isReadOnly) return;
+    if (!seasonId) {
+      showToast('Hãy lưu thông tin mùa giải trước khi sinh đề.', 'error');
+      return;
+    }
+    if (locked) {
+      showToast('Mùa giải đã có người thi, không thể thêm đề.', 'error');
+      return;
+    }
+    if (!genTemplate) {
+      showToast('Chủ đề này chưa có template.', 'error');
+      return;
+    }
+    setIsGenerating(true);
+    let ok = 0;
+    let lastError = '';
+    for (let i = 0; i < genCount; i++) {
+      showToast(`Đang sinh đề ${i + 1}/${genCount}...`, 'info');
+      try {
+        await adminContestApi.generate(seasonId, Number(genTemplate), genMode === 'new_problem');
+        ok++;
+      } catch (e) {
+        lastError = errorText(e, 'Lỗi không xác định');
+      }
+    }
+    await reloadPool();
+    setIsGenerating(false);
+    if (ok === genCount) showToast(`🎉 Đã sinh ${ok} bài vào kho đề của mùa giải!`, 'success');
+    else showToast(`Sinh được ${ok}/${genCount} bài. Lỗi: ${lastError}`, 'error');
+    if (ok > 0) onLogActivity?.('CREATE', `Sinh ${ok} bài cho mùa giải ${seasonName}`);
+  };
+
+  // "Duyệt" = chọn / bỏ chọn bài làm đề thi (tối đa 4), lưu khi bấm "Lưu"
   const handleTogglePublic = (id: string) => {
     if (isReadOnly) return;
-    setProblems((prev) =>
-      prev.map((p) => {
-        if (p.id === id) {
-          const next = !p.isPublic;
-          showToast(next ? `Đã duyệt bài "${p.title}"` : `Đã chuyển bài "${p.title}" về bản nháp`, 'info');
-          return { ...p, isPublic: next };
-        }
-        return p;
-      }),
-    );
+    if (locked) {
+      showToast('Mùa giải đã có người thi, không thể đổi đề.', 'error');
+      return;
+    }
+    const target = problems.find((p) => p.id === id);
+    if (!target) return;
+    const selectedCount = problems.filter((p) => p.isPublic).length;
+    if (!target.isPublic && selectedCount >= PROBLEMS_PER_SEASON) {
+      showToast(`Chỉ được chọn ${PROBLEMS_PER_SEASON} bài làm đề thi.`, 'error');
+      return;
+    }
+    setProblems((prev) => prev.map((p) => (p.id === id ? { ...p, isPublic: !p.isPublic } : p)));
+    showToast(target.isPublic ? `Đã bỏ chọn "${target.title}"` : `Đã chọn "${target.title}" làm đề thi (nhớ bấm Lưu)`, 'info');
   };
 
-  const handleTestProblem = (id: string) => {
+  // Kiểm thử thật: chạy lời giải mẫu với toàn bộ test case qua Judge0
+  const handleTestProblem = async (id: string) => {
     if (isReadOnly) return;
-    setProblems((prev) =>
-      prev.map((p) => {
-        if (p.id === id) {
-          showToast(`🧪 Kiểm thử Sandbox thành công cho bài "${p.title}"!`, 'success');
-          return { ...p, isVerified: true };
-        }
-        return p;
-      }),
-    );
+    showToast('🧪 Đang kiểm thử qua Judge0...', 'info');
+    try {
+      const res = await problemsApi.verify(id);
+      if (res.allPassed) {
+        setVerifiedIds((prev) => new Set(prev).add(id));
+        setProblems((prev) => prev.map((p) => (p.id === id ? { ...p, isVerified: true } : p)));
+        showToast('✓ Lời giải mẫu vượt qua toàn bộ test case.', 'success');
+      } else {
+        showToast('Lời giải mẫu chưa qua hết test case, không nên dùng bài này.', 'error');
+      }
+    } catch (e) {
+      showToast(errorText(e, 'Không kiểm thử được.'), 'error');
+    }
   };
 
-  const handleDeleteProblem = (id: string, title: string) => {
-    if (isReadOnly) return;
-    if (!window.confirm(`Bạn có chắc muốn xóa bài "${title}" khỏi mùa giải không?`)) return;
-    setProblems((prev) => prev.filter((p) => p.id !== id));
-    showToast(`Đã xóa bài "${title}"`, 'info');
+  const handleDeleteProblem = async (id: string, title: string) => {
+    if (isReadOnly || !seasonId) return;
+    if (!window.confirm(`Bạn có chắc muốn xóa bài "${title}" khỏi kho đề của mùa giải không?`)) return;
+    try {
+      await adminContestApi.removeFromPool(seasonId, Number(id));
+      await reloadPool();
+      showToast(`Đã xóa bài "${title}"`, 'info');
+    } catch (e) {
+      showToast(errorText(e, 'Không xóa được bài.'), 'error');
+    }
   };
 
   // ── Filtered Problems List ────────────────────────────────────
   const filteredProblems = useMemo(() => {
     return problems.filter((p) => {
-      // Tab filter
       if (tabType === 'approved' && !p.isPublic) return false;
-
-      // Source filter
       if (filterSource === 'ai' && !p.isAiGenerated) return false;
       if (filterSource === 'manual' && p.isAiGenerated) return false;
-
-      // Topic filter
       if (filterTopic !== 'all' && p.topic !== filterTopic) return false;
-
-      // Level filter
       if (filterLevel !== 'all') {
         const norm = normalizeDifficulty(p.difficulty) || p.difficulty;
         if (norm !== filterLevel) return false;
       }
-
-      // Status filter
       if (filterStatus === 'public' && !p.isPublic) return false;
       if (filterStatus === 'draft' && p.isPublic) return false;
-
       return true;
     });
   }, [problems, tabType, filterSource, filterTopic, filterLevel, filterStatus]);
@@ -387,8 +450,9 @@ export function AdminSeasonConfigPage({
                 <div className="flex items-center gap-2 bg-white/80 dark:bg-[#181f2f]/80 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#2b364e]">
                   <span className="text-slate-500 dark:text-slate-400 font-medium">Trạng thái:</span>
                   <select
-                    disabled={isReadOnly}
                     value={seasonStatus}
+                    disabled
+                    title="Tự động theo ngày bắt đầu / kết thúc"
                     onChange={(e) => setSeasonStatus(e.target.value as SeasonStatus)}
                     className="bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none cursor-pointer disabled:cursor-not-allowed"
                   >
@@ -614,7 +678,7 @@ export function AdminSeasonConfigPage({
                 setGenMode('variant_input_output');
                 setGenCount(4);
               }}
-              className="p-3 rounded-xl border border-slate-300 dark:border-[#2d3852] bg-slate-50 dark:bg-[#181f2f] text-slate-700 dark:text-slate-300 hover:text-white hover:bg-slate-200 dark:hover:bg-[#20283d] transition-all text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+              className="p-3 rounded-xl border border-slate-300 dark:border-[#2d3852] bg-slate-50 dark:bg-[#181f2f] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#20283d] transition-all text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
               title="Đặt lại tham số sinh đề"
             >
               <RotateCcw size={15} />
@@ -873,7 +937,7 @@ export function AdminSeasonConfigPage({
                             className={`p-1.5 rounded-lg border transition-all text-xs ${
                               prob.isPublic
                                 ? 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
-                                : 'border-slate-300 dark:border-[#2a354c] text-slate-400 hover:text-white'
+                                : 'border-slate-300 dark:border-[#2a354c] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#20283d]'
                             }`}
                             title={prob.isPublic ? 'Chuyển về nháp' : 'Duyệt bài này'}
                           >
@@ -917,7 +981,7 @@ export function AdminSeasonConfigPage({
               <button
                 type="button"
                 onClick={() => setPreviewProblem(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
+                className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <X size={18} />
               </button>
@@ -981,10 +1045,10 @@ export function AdminSeasonConfigPage({
 
             <div>
               <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Mã nguồn khởi tạo (Starter Code)
+                <Code2 size={16} style={{ color: '#5e8dfa' }} /> Mã thực thi bài tập
               </h4>
               <pre className="p-3.5 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto border border-slate-800">
-                <code>{previewProblem.starterCodes?.java || previewProblem.starterCode}</code>
+                  <code>{previewProblem.referenceSolution || '// Bài này chưa có mã thực thi'}</code>
               </pre>
             </div>
 
@@ -1001,144 +1065,53 @@ export function AdminSeasonConfigPage({
         </div>
       )}
 
-      {/* ── Modal: Thêm Bài Mới Thủ Công (Add Manual Problem) ─── */}
+      {/* ── Modal: Chọn bài từ ngân hàng đề ─────────────────────── */}
       {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setShowAddModal(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowAddModal(false)}>
           <div
-            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-[#2d3852] bg-white dark:bg-[#121622] p-6 shadow-2xl text-slate-900 dark:text-white space-y-4"
+            className="w-full max-w-2xl max-h-[80vh] flex flex-col rounded-2xl border border-slate-200 dark:border-[#232b3e] bg-white dark:bg-[#121622] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#232b3e] pb-3">
-              <h3 className="text-lg font-bold">Thêm bài tập mới vào mùa giải</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
-              >
-                <X size={18} />
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#232b3e]">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Thêm bài từ ngân hàng đề</h3>
+              <button onClick={() => setShowAddModal(false)} className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-xl leading-none">
+                ×
               </button>
             </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.target as HTMLFormElement;
-                const fd = new FormData(form);
-                const title = fd.get('title') as string;
-                const topic = fd.get('topic') as string;
-                const difficulty = fd.get('difficulty') as SkillLevel;
-                const desc = fd.get('description') as string;
-
-                if (!title.trim()) return;
-
-                const newP: PracticeProblem = {
-                  id: `manual-${Date.now()}`,
-                  title: title.trim(),
-                  topic,
-                  difficulty,
-                  description: desc.trim() || 'Mô tả bài tập thực hành.',
-                  examples: [
-                    {
-                      input: 'nums = [1, 2, 3]',
-                      output: '6',
-                      explanation: 'Tổng các phần tử trong mảng.',
-                    },
-                  ],
-                  starterCode: `class Solution {\n    public int solve(int[] nums) {\n        return 0;\n    }\n}`,
-                  language: 'java',
-                  constraints: ['1 ≤ N ≤ 10⁵'],
-                  isPublic: false,
-                  isAiGenerated: false,
-                  isVerified: true,
-                  updatedAt: new Date().toISOString().split('T')[0],
-                };
-
-                setProblems((prev) => [newP, ...prev]);
-                setShowAddModal(false);
-                showToast(`Đã thêm bài tập "${title}" thành công!`);
-                onLogActivity?.('CREATE', `Thêm bài tập thủ công: ${title}`);
-              }}
-              className="space-y-3 text-xs"
-            >
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Tiêu đề bài tập
-                </label>
-                <input
-                  name="title"
-                  type="text"
-                  required
-                  placeholder="Ví dụ: Tìm số lớn nhất trong mảng"
-                  className="w-full rounded-xl bg-slate-50 dark:bg-[#181f2f] border border-slate-300 dark:border-[#2a354b] px-3.5 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500 font-semibold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Chủ đề
-                  </label>
-                  <select
-                    name="topic"
-                    className="w-full rounded-xl bg-slate-50 dark:bg-[#181f2f] border border-slate-300 dark:border-[#2a354b] px-3 py-2 text-slate-900 dark:text-white font-semibold focus:outline-none"
-                  >
-                    {TOPICS.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Độ khó (5 levels)
-                  </label>
-                  <select
-                    name="difficulty"
-                    defaultValue="basic"
-                    className="w-full rounded-xl bg-slate-50 dark:bg-[#181f2f] border border-slate-300 dark:border-[#2a354b] px-3 py-2 text-slate-900 dark:text-white font-semibold focus:outline-none"
-                  >
-                    {LEVEL_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Mô tả đề bài
-                </label>
-                <textarea
-                  name="description"
-                  rows={3}
-                  placeholder="Mô tả yêu cầu và giải thuật bài toán..."
-                  className="w-full rounded-xl bg-slate-50 dark:bg-[#181f2f] border border-slate-300 dark:border-[#2a354b] px-3.5 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-[#232b3e]">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl text-slate-400 hover:text-white font-semibold"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold shadow-md shadow-violet-600/30"
-                >
-                  Thêm bài
-                </button>
-              </div>
-            </form>
+            <div className="px-5 py-3">
+              <input
+                value={bankSearch}
+                onChange={(e) => setBankSearch(e.target.value)}
+                placeholder="Tìm theo chủ đề hoặc nội dung đề..."
+                className="w-full rounded-xl border border-slate-200 dark:border-[#2a354b] bg-slate-50 dark:bg-[#181f2f] px-3 py-2 text-sm text-slate-800 dark:text-white"
+              />
+              <p className="mt-2 text-xs text-slate-500">Bài được sao chép sang kho đề của mùa; bài gốc vẫn ở trang luyện tập.</p>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-2">
+              {bank
+                .filter((b) => {
+                  const q = bankSearch.trim().toLowerCase();
+                  return !q || (b.topic ?? '').toLowerCase().includes(q) || (b.statement ?? '').toLowerCase().includes(q);
+                })
+                .map((b) => (
+                  <div key={b.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-[#232b3e] p-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-white truncate">
+                        #{b.id} · {b.topic ?? 'Khác'} · {b.level ?? '—'}
+                      </p>
+                      <p className="text-xs text-slate-500 line-clamp-2">{b.statement}</p>
+                    </div>
+                    <button
+                      onClick={() => handleAddFromBank(b.id)}
+                      disabled={addingId !== null}
+                      className="shrink-0 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {addingId === b.id ? 'Đang thêm...' : 'Thêm'}
+                    </button>
+                  </div>
+                ))}
+              {bank.length === 0 && <p className="py-6 text-center text-sm text-slate-500">Ngân hàng đề chưa có bài nào có test case.</p>}
+            </div>
           </div>
         </div>
       )}

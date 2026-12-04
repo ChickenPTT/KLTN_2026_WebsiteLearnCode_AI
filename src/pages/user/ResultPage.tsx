@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { ArrowRight, Sparkles, Trophy } from 'lucide-react';
 import { Header } from '@/layout/Header';
-import { LEVEL_COLORS, LEVEL_LABELS, type TopicScore, type AuthMode, type SkillLevel } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
+import { LEVEL_COLORS, LEVEL_LABELS, type SkillLevel, type TopicScore, type AuthMode } from '@/types';
 
 interface ResultPageProps {
   scores: TopicScore[];
@@ -14,13 +16,34 @@ interface ResultPageProps {
 const LEVEL_ORDER: SkillLevel[] = ['expert', 'advanced', 'intermediate', 'basic', 'beginner'];
 
 export function ResultPage({
-  scores,
+  scores: scoresProp,
   onGoTopics,
   onGoLanding,
   onGoAuth,
   onGoProfile,
   onGoProgress,
 }: ResultPageProps) {
+  const { getSelfAssessment } = useAuth();
+  const [loadedScores, setLoadedScores] = useState<TopicScore[]>([]);
+
+  // Tai lai trang (F5) lam mat state trong App -> lay ket qua da luu tu backend
+  useEffect(() => {
+    if (scoresProp.length > 0) return;
+    let cancelled = false;
+    getSelfAssessment()
+      .then((s) => {
+        if (!cancelled) setLoadedScores(s);
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scoresProp.length, getSelfAssessment]);
+
+  const scores = scoresProp.length > 0 ? scoresProp : loadedScores;
+
   const counts: Record<SkillLevel, number> = {
     expert: scores.filter((s) => s.level === 'expert').length,
     advanced: scores.filter((s) => s.level === 'advanced').length,

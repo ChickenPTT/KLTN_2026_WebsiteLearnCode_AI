@@ -1,7 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  ArrowLeft,
-  BookOpen,
   Calendar,
   CheckCircle2,
   Flame,
@@ -13,17 +11,24 @@ import {
   RotateCcw,
   PieChart,
   HelpCircle,
+  ClipboardCheck,
 } from 'lucide-react';
 import { Header } from '@/layout/Header';
-import { LEVEL_COLORS, LEVEL_LABELS, type SkillLevel, TOPIC_INFOS, type AuthMode } from '@/types';
+import { LEVEL_LABELS, type AuthMode, type TopicScore } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
+import { LoginModal } from '@/components/LoginModal';
+import { userApi, BackendUnavailableError, type UserStats } from '@/lib/api';
+import { useMyHistory } from '@/hooks/useMyHistory';
+import { usePublishedProblems } from '@/hooks/usePublishedProblems';
+import { buildTopics } from '@/lib/topics';
 import {
-  MOCK_STREAK,
-  MOCK_XP,
-  MOCK_WEEKLY,
-  MOCK_ACTIVITY_LOG,
-  MOCK_TOPIC_PROGRESS,
-  MOCK_SUBMISSIONS,
-} from '@/data/userMockData';
+  bandUpdates,
+  formatDate,
+  recentActivity,
+  solvedByTopic,
+  topicSkills,
+  type TopicBands,
+} from '@/lib/progress';
 
 interface ProgressPageProps {
   onBack: () => void;
@@ -40,69 +45,14 @@ interface ProgressPageProps {
   onLoggedOut?: () => void;
   onGoFlashcards?: () => void;
   onGoFlashcardLibrary?: () => void;
+  /** Mo trang tu danh gia lai trinh do */
+  onGoSelfRate?: () => void;
 }
 
-const maxWeekly = Math.max(...MOCK_WEEKLY.map((d) => d.solved), 1);
-
-interface TopicSkillStat {
-  name: string;
-  level: SkillLevel;
-  pct: number;
-  solvedCount: number;
-}
-
-const TOPIC_SKILL_STATS: TopicSkillStat[] = [
-  { name: 'Array', level: 'advanced', pct: 70, solvedCount: 2 },
-  { name: 'String', level: 'intermediate', pct: 50, solvedCount: 1 },
-  { name: 'Hash Table', level: 'intermediate', pct: 50, solvedCount: 1 },
-  { name: 'Two Pointers', level: 'intermediate', pct: 50, solvedCount: 1 },
-  { name: 'Linked List', level: 'basic', pct: 35, solvedCount: 1 },
-  { name: 'Stack', level: 'basic', pct: 35, solvedCount: 1 },
-  { name: 'Queue', level: 'beginner', pct: 20, solvedCount: 0 },
-  { name: 'Recursion', level: 'intermediate', pct: 50, solvedCount: 1 },
-  { name: 'Sorting', level: 'intermediate', pct: 50, solvedCount: 1 },
-  { name: 'Binary Search', level: 'basic', pct: 35, solvedCount: 1 },
-  { name: 'Tree', level: 'beginner', pct: 20, solvedCount: 1 },
-  { name: 'Graph', level: 'beginner', pct: 20, solvedCount: 0 },
-];
-
-interface TopicPieData {
-  name: string;
-  count: number;
-  color: string;
-}
-
-const TOPIC_PIE_DATA: TopicPieData[] = [
-  { name: 'Array', count: 2, color: '#f59e0b' },
-  { name: 'String', count: 1, color: '#3b82f6' },
-  { name: 'Hash Table', count: 1, color: '#8b5cf6' },
-  { name: 'Two Pointers', count: 1, color: '#06b6d4' },
-  { name: 'Linked List', count: 1, color: '#10b981' },
-  { name: 'Stack', count: 1, color: '#f43f5e' },
-  { name: 'Recursion', count: 1, color: '#ec4899' },
-  { name: 'Sorting', count: 1, color: '#14b8a6' },
-  { name: 'Binary Search', count: 1, color: '#0ea5e9' },
-  { name: 'Tree', count: 1, color: '#84cc16' },
-];
-
-const totalPieSolved = TOPIC_PIE_DATA.reduce((sum, item) => sum + item.count, 0);
 const RADIUS = 54;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-let currentAccOffset = 0;
-const pieSlices = TOPIC_PIE_DATA.map((item) => {
-  const length = (item.count / totalPieSolved) * CIRCUMFERENCE;
-  const offset = currentAccOffset;
-  currentAccOffset += length;
-  return {
-    ...item,
-    length,
-    offset,
-  };
-});
-
 export function ProgressPage({
-  onBack,
   onGoLanding,
   onGoAuth,
   onGoTopics,
@@ -116,14 +66,130 @@ export function ProgressPage({
   onLoggedOut,
   onGoFlashcards,
   onGoFlashcardLibrary,
+  onGoSelfRate,
 }: ProgressPageProps) {
+  const { user, getSelfAssessment, getTopicBands, saveTopicBands } = useAuth();
+  const isLoggedIn = !!user;
+
+  // Band nang luc da luu tren backend (deadband). null = dang tai.
+  const [storedBands, setStoredBands] = useState<TopicBands | null>(null);
+  const [bandsLoadFailed, setBandsLoadFailed] = useState(false);
+  const persistedBandsRef = useRef<TopicBands>({});
+  useEffect(() => {
+    let cancelled = false;
+    getTopicBands()
+      .then((b) => {
+        if (cancelled) return;
+        persistedBandsRef.current = { ...b };
+        setStoredBands(b);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Khong tai duoc -> van hien thi (band mac dinh) nhung KHONG ghi de len backend
+        setBandsLoadFailed(true);
+        setStoredBands({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [getTopicBands]);
+
+  // Trinh do tu danh gia -> diem khoi dau khi chu de chua du bai that
+  const [selfAssessment, setSelfAssessment] = useState<TopicScore[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    getSelfAssessment()
+      .then((s) => {
+        if (!cancelled) setSelfAssessment(s);
+      })
+      .catch(() => {
+        // Khong tai duoc -> hien thi nhu cu (khong co tu danh gia)
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [getSelfAssessment]);
+
   // Modal state for 7-day activity log
   const [showActivityModal, setShowActivityModal] = useState(false);
   // Hover state for Pie Chart
   const [hoveredPieIndex, setHoveredPieIndex] = useState<number | null>(null);
 
-  const totalSolved = MOCK_SUBMISSIONS.filter((s) => s.status === 'passed').length;
-  const accuracy = Math.round((totalSolved / MOCK_SUBMISSIONS.length) * 100);
+  const [stats, setStats] = useState<UserStats | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
+  const { history, error: historyError } = useMyHistory();
+  const { problems } = usePublishedProblems();
+
+  useEffect(() => {
+    let cancelled = false;
+    userApi
+      .getStats()
+      .then((s) => {
+        if (!cancelled) setStats(s);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setStatsError(
+          err instanceof BackendUnavailableError
+            ? 'Không kết nối được máy chủ.'
+            : err instanceof Error
+              ? err.message
+              : 'Không tải được thống kê.',
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const weekly = useMemo(() => recentActivity(history, 7), [history]);
+  const maxWeekly = Math.max(...weekly.map((d) => d.solved), 1);
+  // Modal: moi nhat truoc
+  const activityLog = useMemo(() => [...weekly].reverse(), [weekly]);
+
+  const pieData = useMemo(() => solvedByTopic(history), [history]);
+  const totalPieSolved = pieData.reduce((sum, item) => sum + item.count, 0);
+  const pieSlices = useMemo(() => {
+    let acc = 0;
+    return pieData.map((item) => {
+      const length = totalPieSolved ? (item.count / totalPieSolved) * CIRCUMFERENCE : 0;
+      const offset = acc;
+      acc += length;
+      return { ...item, length, offset };
+    });
+  }, [pieData, totalPieSolved]);
+
+  const skills = useMemo(
+    () =>
+      topicSkills(
+        history,
+        buildTopics(problems).filter((t) => t.problemCount > 0).map((t) => t.name),
+        { storedBands: storedBands ?? {}, selfAssessment },
+      ),
+    [history, problems, storedBands, selfAssessment],
+  );
+
+  // Luu band moi len backend (giong hanh vi localStorage cu: dung cho lan tinh sau, khong tinh lai ngay)
+  useEffect(() => {
+    if (storedBands === null || bandsLoadFailed) return;
+    const updates = bandUpdates(skills, persistedBandsRef.current);
+    if (updates.length === 0) return;
+    updates.forEach((u) => {
+      persistedBandsRef.current[u.topic] = u.bandIndex;
+    });
+    saveTopicBands(updates).catch(() => {
+      // Luu that bai -> lan sau thu lai
+      updates.forEach((u) => {
+        delete persistedBandsRef.current[u.topic];
+      });
+    });
+  }, [skills, storedBands, bandsLoadFailed, saveTopicBands]);
+
+  const streak = stats?.streak ?? 0;
+  const totalXp = stats?.totalXp ?? 0;
+  const totalSolved = stats?.solvedCount ?? 0;
+  const accuracy = history.length ? Math.round((history.filter((h) => h.passed).length / history.length) * 100) : 0;
+  const loadError = statsError ?? historyError;
 
   return (
     <div className="page-shell">
@@ -154,6 +220,10 @@ export function ProgressPage({
           </p>
         </div>
 
+        {loadError && (
+          <p style={{ color: '#f87171', fontSize: 13, margin: '0 0 8px' }}>Không tải được dữ liệu: {loadError}</p>
+        )}
+
         {/* ── Section 1: Thống kê tổng quan ── */}
         <section className="progress-section" style={{ marginBottom: '6px' }}>
           <div className="progress-overview-cards three-cols">
@@ -162,7 +232,7 @@ export function ProgressPage({
                 <Flame size={20} strokeWidth={1.6} />
               </div>
               <div>
-                <strong>{MOCK_STREAK} ngày</strong>
+                <strong>{streak} ngày</strong>
                 <span>Chuỗi streak liên tục</span>
               </div>
             </div>
@@ -172,7 +242,7 @@ export function ProgressPage({
                 <Zap size={20} strokeWidth={1.6} />
               </div>
               <div>
-                <strong>{MOCK_XP.toLocaleString()} XP</strong>
+                <strong>{totalXp.toLocaleString()} XP</strong>
                 <span>Tổng điểm tích lũy</span>
               </div>
             </div>
@@ -206,8 +276,8 @@ export function ProgressPage({
             </div>
 
             <div className="weekly-chart compact">
-              {MOCK_WEEKLY.map((d) => (
-                <div className="weekly-col" key={d.day}>
+              {weekly.map((d) => (
+                <div className="weekly-col" key={d.date.toISOString()}>
                   <span className="weekly-count">{d.solved > 0 ? d.solved : ''}</span>
                   <div className="weekly-bar-track">
                     <div
@@ -269,10 +339,10 @@ export function ProgressPage({
                 <div className="pie-center-info">
                   {hoveredPieIndex !== null ? (
                     <>
-                      <span className="pie-center-count" style={{ color: TOPIC_PIE_DATA[hoveredPieIndex].color }}>
-                        {TOPIC_PIE_DATA[hoveredPieIndex].count} bài
+                      <span className="pie-center-count" style={{ color: pieData[hoveredPieIndex].color }}>
+                        {pieData[hoveredPieIndex].count} bài
                       </span>
-                      <span className="pie-center-label">{TOPIC_PIE_DATA[hoveredPieIndex].name}</span>
+                      <span className="pie-center-label">{pieData[hoveredPieIndex].name}</span>
                     </>
                   ) : (
                     <>
@@ -285,7 +355,10 @@ export function ProgressPage({
 
               {/* Legend Side */}
               <div className="pie-legend-list scrollable">
-                {TOPIC_PIE_DATA.map((item, idx) => (
+                {pieData.length === 0 && (
+                  <span style={{ fontSize: 13, color: '#7d8599' }}>Chưa giải được bài nào.</span>
+                )}
+                {pieData.map((item, idx) => (
                   <div
                     key={item.name}
                     className={`pie-legend-item ${hoveredPieIndex === idx ? 'is-active' : ''}`}
@@ -313,32 +386,75 @@ export function ProgressPage({
                 Theo dõi năng lực và tiến độ luyện tập của bạn theo từng chủ đề.
               </p>
             </div>
-            {onGoScoringGuide && (
-              <button
-                type="button"
-                className="view-activity-log-btn"
-                onClick={onGoScoringGuide}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12.5px' }}
-              >
-                <HelpCircle size={14} /> Cách tính điểm
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {onGoSelfRate && isLoggedIn && user?.role === 'student' && (
+                <button
+                  type="button"
+                  className="view-activity-log-btn"
+                  onClick={onGoSelfRate}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12.5px' }}
+                >
+                  <ClipboardCheck size={14} /> Đánh giá lại trình độ
+                </button>
+              )}
+              {onGoScoringGuide && (
+                <button
+                  type="button"
+                  className="view-activity-log-btn"
+                  onClick={onGoScoringGuide}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12.5px' }}
+                >
+                  <HelpCircle size={14} /> Cách tính điểm
+                </button>
+              )}
+            </div>
           </div>
           <div className="topic-skill-list scrollable" style={{ maxHeight: '240px' }}>
-            {TOPIC_SKILL_STATS.map((topic) => (
-              <div className="topic-skill-row three-cols" key={topic.name}>
-                <span className="topic-skill-name">{topic.name}</span>
-                <div className="topic-skill-track">
-                  <div
-                    className="topic-skill-fill"
-                    style={{ width: `${topic.pct}%`, backgroundColor: LEVEL_COLORS[topic.level] }}
-                  />
+            {skills.length === 0 && (
+              <span style={{ fontSize: 13, color: '#7d8599' }}>Chưa có dữ liệu luyện tập.</span>
+            )}
+            {skills.map((topic) => {
+              let labelDisplay: string = topic.label;
+              let scoreDisplay = topic.score;
+              const isSelf = topic.bandStatus === 'self';
+              if (topic.bandStatus === 'nodata') {
+                labelDisplay = 'Chưa đủ dữ liệu';
+                scoreDisplay = 0;
+              } else if (isSelf) {
+                labelDisplay = `${topic.label} (Tự đánh giá)`;
+              } else if (topic.bandStatus === 'evaluating') {
+                labelDisplay = `${topic.label} (Đang đánh giá)`;
+              }
+              const selfNote = topic.selfLevel ? ` • Tự đánh giá: ${LEVEL_LABELS[topic.selfLevel]}` : '';
+              return (
+                <div
+                  className="topic-skill-row three-cols"
+                  key={topic.name}
+                  title={`${scoreDisplay}/100 điểm • ${topic.submissions} lần nộp • ${topic.officialProblemCount} bài chính thức • Độ tin cậy: ${topic.confidence}${selfNote}`}
+                >
+                  <span className="topic-skill-name">{topic.name}</span>
+                  <div className="topic-skill-track">
+                    <div
+                      className="topic-skill-fill"
+                      style={{
+                        width: `${Math.max(scoreDisplay, topic.bandStatus === 'nodata' ? 0 : 2)}%`,
+                        backgroundColor: topic.bandStatus === 'nodata' ? '#7d8599' : topic.color,
+                        opacity: topic.bandStatus === 'evaluating' ? 0.6 : isSelf ? 0.45 : 1,
+                      }}
+                    />
+                  </div>
+                  <span
+                    className="topic-skill-label"
+                    style={{
+                      color: topic.bandStatus === 'nodata' ? '#7d8599' : topic.color,
+                      opacity: topic.bandStatus === 'evaluating' ? 0.7 : isSelf ? 0.75 : 1,
+                    }}
+                  >
+                    {labelDisplay} ({scoreDisplay})
+                  </span>
                 </div>
-                <span className="topic-skill-label" style={{ color: LEVEL_COLORS[topic.level] }}>
-                  {LEVEL_LABELS[topic.level]}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -405,11 +521,14 @@ export function ProgressPage({
             <div className="topic-modal-divider" />
 
             <div className="activity-modal-list">
-              {MOCK_ACTIVITY_LOG.map((act) => (
-                <div key={act.date} className="activity-log-item">
+              {activityLog.map((act, i) => (
+                <div key={act.date.toISOString()} className="activity-log-item">
                   <div className="activity-log-date">
-                    <strong>{act.date}</strong>
-                    <span>Thời gian học: {act.timeSpent}</span>
+                    <strong>
+                      {formatDate(act.date)}
+                      {i === 0 ? ' (Hôm nay)' : ''}
+                    </strong>
+                    <span>{act.day}</span>
                   </div>
                   <div className="activity-log-stats">
                     <span className="log-badge solved">
@@ -428,6 +547,14 @@ export function ProgressPage({
           </div>
         </div>
       )}
+
+      {/* ── Modal yêu cầu đăng nhập ── */}
+      <LoginModal
+        isOpen={!isLoggedIn}
+        actionLabel="Xem tiến độ học tập"
+        onLogin={(mode) => onGoAuth?.(mode)}
+        onClose={() => {}}
+      />
     </div>
   );
 }

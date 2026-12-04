@@ -177,6 +177,11 @@ export function calculateLevelDistribution(users: UserRecord[]): {
 export function getOverviewModules(
   problemCount: number,
   templateCount: number,
+  aiGeneratedTotal = 0,
+  aiSuccessRate = 0,
+  aiGeneratedPublished = 0,
+  publicProblemCount = problemCount,
+  topicCount = 0,
 ): OverviewModuleStat[] {
   return [
     {
@@ -185,8 +190,8 @@ export function getOverviewModules(
       iconName: 'Code2',
       mainMetric: `${problemCount} bài tập`,
       subMetrics: [
-        { label: 'Công khai', value: `${problemCount} bài` },
-        { label: 'Chủ đề', value: '12 chủ đề' },
+        { label: 'Công khai', value: `${publicProblemCount} bài` },
+        { label: 'Chủ đề', value: `${topicCount} chủ đề` },
       ],
       targetTab: 'problems',
       badgeText: 'Ngân hàng bài tập',
@@ -209,10 +214,10 @@ export function getOverviewModules(
       id: 'mod-generator',
       title: 'Sinh đề thi bằng AI',
       iconName: 'Sparkles',
-      mainMetric: '148 lượt yêu cầu',
+      mainMetric: `${aiGeneratedTotal} lượt yêu cầu`,
       subMetrics: [
-        { label: 'Tỷ lệ thành công', value: '98.6%' },
-        { label: 'Xuất bản', value: '86 bài mới' },
+        { label: 'Tỷ lệ thành công', value: `${aiSuccessRate}%` },
+        { label: 'Xuất bản', value: `${aiGeneratedPublished} bài mới` },
       ],
       targetTab: 'generator',
       badgeText: 'Mnemonic AI Engine',

@@ -36,6 +36,7 @@ import { normalizeDifficulty } from '@/lib/difficulty';
 import { AdminGeneratorModal } from './AdminGeneratorModal';
 import { SearchableSelect, type SelectOption } from '@/components/SearchableSelect';
 import { Pagination } from '@/components/Pagination';
+import { isPreviewMode } from '@/lib/appMode';
 
 const TOPIC_ICON_MAP: Record<string, LucideIcon> = {
   Array: ListOrdered,
@@ -192,9 +193,6 @@ export function AdminProblemsTab({
     outputExample: '[0, 1]',
     constraints: '1 ≤ N ≤ 10⁵',
   });
-
-  // Active language tab in detail modal
-  const [detailLangTab, setDetailLangTab] = useState<'java' | 'python'>('java');
 
   // Check if a problem is verified (Manual is default verified true, AI follows verifiedMap or prob.isVerified)
   const isProblemVerified = (prob: PracticeProblem) => {
@@ -494,7 +492,9 @@ export function AdminProblemsTab({
             </div>
 
             <div className="sandbox-alert-banner">
-              ✓ Đã xác nhận Output kiểm thử chính xác. Khi bấm nút bên dưới, bài tập sẽ được đánh dấu <strong>Đã test AI</strong> và tự động kích hoạt trạng thái <strong>Public</strong>.
+              {isPreviewMode
+                ? '⚠ [Preview Mode] Kết quả kiểm thử Sandbox trên đây được mô phỏng cục bộ (không kết nối Judge0 thật).'
+                : '✓ Đã xác nhận Output kiểm thử chính xác. Khi bấm nút bên dưới, bài tập sẽ được đánh dấu Đã test AI và tự động kích hoạt trạng thái Public.'}
             </div>
 
             <div className="dialog-actions">
@@ -568,7 +568,7 @@ export function AdminProblemsTab({
 
               {/* Ví dụ Input / Output */}
               {viewingProblem.examples?.[0] && (
-                <div className="admin-example-card">
+                <div className="admin-example-card" style={{ flexShrink: 0 }}>
                   <h4 className="admin-example-title">
                     <Code2 size={14} /> Ví dụ mẫu Input / Output
                   </h4>
@@ -584,32 +584,13 @@ export function AdminProblemsTab({
                 </div>
               )}
 
-              {/* Starter Code */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <h4 className="admin-modal-section-title" style={{ margin: 0 }}>Khung Code Ban Đầu (Starter Code)</h4>
-                  <div className="admin-lang-tabs">
-                    <button
-                      type="button"
-                      className={`admin-lang-tab-btn ${detailLangTab === 'java' ? 'active-java' : ''}`}
-                      onClick={() => setDetailLangTab('java')}
-                    >
-                      Java
-                    </button>
-                    <button
-                      type="button"
-                      className={`admin-lang-tab-btn ${detailLangTab === 'python' ? 'active-python' : ''}`}
-                      onClick={() => setDetailLangTab('python')}
-                    >
-                      Python
-                    </button>
-                  </div>
-                </div>
-
-                <pre className="admin-starter-code-block">
-                  {detailLangTab === 'java'
-                    ? viewingProblem.starterCodes?.java || viewingProblem.starterCode
-                    : viewingProblem.starterCodes?.python || '# Python starter code\ndef solve(nums):\n    pass'}
+              {/* Mã thực thi bài tập */}
+              <div className="history-code-block" style={{ padding: '16px' }}>
+                <h4 className="tpl-detail-heading" style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Code2 size={16} style={{ color: '#5e8dfa' }} /> Mã thực thi bài tập
+                </h4>
+                <pre className="gen-code-preview" style={{ padding: '14px', borderRadius: '8px', overflow: 'auto', maxHeight: '50vh' }}>
+                  <code>{viewingProblem.referenceSolution || '// Bài này chưa có mã thực thi'}</code>
                 </pre>
               </div>
             </div>

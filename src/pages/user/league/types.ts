@@ -30,6 +30,8 @@ export interface Player {
   points: number;
   completed: number;
   submissions: number;
+  /** Tổng thời gian làm bài trong mùa (phút) */
+  totalTimeMinutes?: number;
   rankChange: RankMovement;
   changeAmount: number;
   isCurrentUser: boolean;

@@ -1,15 +1,22 @@
-import { useState } from 'react';
-import { X, ShieldAlert, CheckCircle2, Flame, Trash2 } from 'lucide-react';
-import { LEVEL_COLORS, LEVEL_LABELS } from '@/types';
-import { DEFAULT_TOPIC_STATS, type UserRecord } from './admin.types';
+import { useState, useEffect } from 'react';
+import { X, ShieldAlert, CheckCircle2, Flame, Trash2, Loader2 } from 'lucide-react';
+import { LEVEL_LABELS, type SkillLevel, type TopicScore } from '@/types';
+import { type UserRecord } from './admin.types';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { adminApi } from '@/lib/api';
+import { topicSkills, type TopicBands, type TopicSkill } from '@/lib/progress';
+import { loadPublishedProblems } from '@/hooks/usePublishedProblems';
+import { buildTopics } from '@/lib/topics';
+
+const SKILL_LEVELS: SkillLevel[] = ['beginner', 'basic', 'intermediate', 'advanced', 'expert'];
 
 interface AdminUserDetailModalProps {
   userRecord: UserRecord;
   onClose: () => void;
   onDeleteUser: (id: string) => void;
   onToggleStatus: (id: string) => void;
-  onSaveUserDetail: (updatedData: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }) => boolean;
+  onSaveUserDetail: (updatedData: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }) => boolean | Promise<boolean>;
+  currentUserId?: string;
 }
 
 export function AdminUserDetailModal({
@@ -18,6 +25,7 @@ export function AdminUserDetailModal({
   onDeleteUser,
   onToggleStatus,
   onSaveUserDetail,
+  currentUserId,
 }: AdminUserDetailModalProps) {
   const [editName, setEditName] = useState(userRecord.name);
   const [editEmail, setEditEmail] = useState(userRecord.email);
@@ -26,11 +34,54 @@ export function AdminUserDetailModal({
   const [editUserSaved, setEditUserSaved] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  // Thống kê trình độ: tính bằng CÙNG hàm topicSkills + cùng dữ liệu như trang Tiến độ của học viên
+  // (lịch sử nộp bài, tự đánh giá, band đã lưu, danh sách chủ đề có bài). Chỉ đọc — không lưu band.
+  const [topicStats, setTopicStats] = useState<TopicSkill[] | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const backendId = Number(userRecord.id);
+    if (isNaN(backendId)) {
+      setStatsLoading(false);
+      setTopicStats(null);
+      return;
+    }
+    setStatsLoading(true);
+    Promise.all([
+      adminApi.getUserHistory(backendId),
+      adminApi.getUserSelfAssessment(backendId).catch(() => []),
+      adminApi.getUserTopicBands(backendId).catch(() => []),
+      loadPublishedProblems().catch(() => []),
+    ])
+      .then(([history, selfItems, bandItems, problems]) => {
+        if (cancelled) return;
+        const selfAssessment: TopicScore[] = selfItems
+          .map((i) => ({ topic: i.topic, level: (i.level ?? '').toLowerCase() as SkillLevel }))
+          .filter((s) => SKILL_LEVELS.includes(s.level));
+        const storedBands: TopicBands = {};
+        bandItems.forEach((b) => {
+          storedBands[b.topic] = b.bandIndex;
+        });
+        const topicNames = buildTopics(problems).filter((t) => t.problemCount > 0).map((t) => t.name);
+        const skills = topicSkills(history, topicNames, { storedBands, selfAssessment });
+        setTopicStats(skills.length > 0 ? skills : null);
+        setStatsLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTopicStats(null);
+          setStatsLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [userRecord.id]);
+
   const validateEmail = (email: string) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setEditUserError(null);
 
@@ -43,7 +94,7 @@ export function AdminUserDetailModal({
       return;
     }
 
-    const success = onSaveUserDetail({
+    const success = await onSaveUserDetail({
       name: editName.trim(),
       email: editEmail.trim().toLowerCase(),
       role: editRole,
@@ -142,40 +193,74 @@ export function AdminUserDetailModal({
             <Flame size={16} className="text-yellow" /> Thống kê trình độ theo từng chủ đề của người dùng
           </h4>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {(userRecord.topicStats ?? DEFAULT_TOPIC_STATS).map((t) => (
-              <div key={t.topic} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 110px 90px', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
-                <span style={{ color: '#9ba5bf', fontWeight: 500 }}>{t.topic}</span>
-                <div className="topic-progress-track">
+          {statsLoading ? (
+            <div style={{ textAlign: 'center', padding: '24px', color: '#7d8599', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+              <Loader2 size={16} className="spin" />
+              <span style={{ fontSize: '13px' }}>Đang tải thống kê...</span>
+            </div>
+          ) : topicStats && topicStats.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {topicStats.map((t) => {
+                // Hiển thị giống hệt trang Tiến độ (ProgressPage)
+                const isNoData = t.bandStatus === 'nodata';
+                const isSelf = t.bandStatus === 'self';
+                const isEvaluating = t.bandStatus === 'evaluating';
+                const scoreDisplay = isNoData ? 0 : t.score;
+                const labelDisplay = isNoData
+                  ? 'Chưa đủ dữ liệu'
+                  : isSelf
+                    ? `${t.label} (Tự đánh giá)`
+                    : isEvaluating
+                      ? `${t.label} (Đang đánh giá)`
+                      : t.label;
+                const color = isNoData ? '#7d8599' : t.color;
+                const selfNote = t.selfLevel ? ` • Tự đánh giá: ${LEVEL_LABELS[t.selfLevel]}` : '';
+                return (
                   <div
-                    className="topic-progress-fill"
-                    style={{
-                      width: t.level === 'expert' ? '100%' : t.level === 'advanced' ? '80%' : t.level === 'intermediate' ? '60%' : t.level === 'basic' ? '40%' : '20%',
-                      background: LEVEL_COLORS[t.level],
-                    }}
-                  />
-                </div>
-                <span style={{ color: LEVEL_COLORS[t.level], fontWeight: 600, fontSize: '12px' }}>
-                  {LEVEL_LABELS[t.level]}
-                </span>
-                <span style={{ color: '#888f9c', fontSize: '12px', textAlign: 'right' }}>
-                  {t.solvedCount} bài giải
-                </span>
-              </div>
-            ))}
-          </div>
+                    key={t.name}
+                    title={`${scoreDisplay}/100 điểm • ${t.submissions} lần nộp • ${t.officialProblemCount} bài chính thức • Độ tin cậy: ${t.confidence}${selfNote}`}
+                    style={{ display: 'grid', gridTemplateColumns: '120px 1fr 190px 80px', alignItems: 'center', gap: '12px', fontSize: '13px' }}
+                  >
+                    <span style={{ color: '#9ba5bf', fontWeight: 500 }}>{t.name}</span>
+                    <div className="topic-progress-track">
+                      <div
+                        className="topic-progress-fill"
+                        style={{
+                          width: `${Math.max(scoreDisplay, isNoData ? 0 : 2)}%`,
+                          background: color,
+                          opacity: isEvaluating ? 0.6 : isSelf ? 0.45 : 1,
+                        }}
+                      />
+                    </div>
+                    <span style={{ color, fontWeight: 600, fontSize: '12px', opacity: isEvaluating ? 0.7 : isSelf ? 0.75 : 1 }}>
+                      {labelDisplay} ({scoreDisplay})
+                    </span>
+                    <span style={{ color: '#888f9c', fontSize: '12px', textAlign: 'right' }}>
+                      {t.solvedCount} bài giải
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '24px', color: '#7d8599', fontSize: '13px' }}>
+              Chưa có dữ liệu luyện tập.
+            </div>
+          )}
         </div>
 
         {/* Modal Actions */}
         <div className="dialog-actions" style={{ justifyContent: 'space-between' }}>
-          <button
-            type="button"
-            className="history-view-btn"
-            style={{ color: '#f87171', background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.25)', padding: '10px 18px' }}
-            onClick={() => setShowDeleteConfirm(true)}
-          >
-            <Trash2 size={15} /> Xóa người dùng này
-          </button>
+          {userRecord.id !== currentUserId && (
+            <button
+              type="button"
+              className="history-view-btn"
+              style={{ color: '#f87171', background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.25)', padding: '10px 18px' }}
+              onClick={() => setShowDeleteConfirm(true)}
+            >
+              <Trash2 size={15} /> Xóa người dùng này
+            </button>
+          )}
 
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
@@ -185,13 +270,15 @@ export function AdminUserDetailModal({
             >
               Đóng
             </button>
-            <button
-              type="button"
-              className="dialog-cancel"
-              onClick={() => onToggleStatus(userRecord.id)}
-            >
-              {userRecord.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-            </button>
+            {userRecord.id !== currentUserId && (
+              <button
+                type="button"
+                className="dialog-cancel"
+                onClick={() => onToggleStatus(userRecord.id)}
+              >
+                {userRecord.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+              </button>
+            )}
             <button
               type="button"
               className="dialog-confirm primary"

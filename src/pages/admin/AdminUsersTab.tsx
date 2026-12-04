@@ -9,6 +9,7 @@ interface AdminUsersTabProps {
   onOpenUserDetail: (u: UserRecord) => void;
   onToggleStatus: (id: string) => void;
   onDeleteUser: (id: string) => void;
+  currentUserId?: string;
 }
 
 export function AdminUsersTab({
@@ -17,6 +18,7 @@ export function AdminUsersTab({
   onOpenUserDetail,
   onToggleStatus,
   onDeleteUser,
+  currentUserId,
 }: AdminUsersTabProps) {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'student' | 'teacher' | 'admin'>('all');
@@ -221,18 +223,24 @@ export function AdminUsersTab({
                   <td style={{ color: '#888f9c' }}>{u.email}</td>
                   <td>
                     {/* Toggle Switch UI cho trạng thái */}
-                    <button
-                      type="button"
-                      className={`admin-toggle-switch ${u.status === 'active' ? 'is-on' : 'is-off'}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setTogglingUser(u);
-                      }}
-                      title={u.status === 'active' ? 'Click để khóa tài khoản' : 'Click để mở khóa tài khoản'}
-                    >
-                      <span className="toggle-slider" />
-                      <span className="toggle-label">{u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}</span>
-                    </button>
+                    {u.id === currentUserId ? (
+                      <span style={{ color: '#888f9c', fontSize: '13px', fontStyle: 'italic' }}>
+                        (Tài khoản của bạn)
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`admin-toggle-switch ${u.status === 'active' ? 'is-on' : 'is-off'}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTogglingUser(u);
+                        }}
+                        title={u.status === 'active' ? 'Click để khóa tài khoản' : 'Click để mở khóa tài khoản'}
+                      >
+                        <span className="toggle-slider" />
+                        <span className="toggle-label">{u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}</span>
+                      </button>
+                    )}
                   </td>
                   <td className="history-time">{u.joinDate}</td>
                   <td>
@@ -244,14 +252,16 @@ export function AdminUsersTab({
                       >
                         <Eye size={15} />
                       </button>
-                      <button
-                        className="history-view-btn"
-                        style={{ color: '#f87171', background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.25)' }}
-                        onClick={() => setDeletingUser(u)}
-                        title="Xóa tài khoản"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {u.id !== currentUserId && (
+                        <button
+                          className="history-view-btn"
+                          style={{ color: '#f87171', background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.25)' }}
+                          onClick={() => setDeletingUser(u)}
+                          title="Xóa tài khoản"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -7,10 +7,20 @@ import type { SampleTemplate } from './admin.types';
 interface AdminTemplateFormModalProps {
   templateToEdit?: SampleTemplate | null;
   onClose: () => void;
-  onSubmit: (tplData: Omit<SampleTemplate, 'id' | 'updatedAt'>) => void;
+  /** Lưu lên backend; ném lỗi (kèm thông báo) nếu thất bại -> modal giữ nguyên và hiện lỗi */
+  onSubmit: (tplData: Omit<SampleTemplate, 'id' | 'updatedAt'>) => Promise<void>;
 }
 
-export function AdminTemplateFormModal({
+// Khớp TemplateCommandService.MAX_COLLECTION_SIZE ở backend
+const MAX_COLLECTION_SIZE = 1000;
+
+const GENERATOR_TYPES = [
+  { label: 'Hai số nguyên (Two Integers)', value: 'TWO_INTEGERS' },
+  { label: 'Mảng số nguyên (Integer Array)', value: 'INTEGER_ARRAY' },
+  { label: 'Chuỗi cơ bản (String Basic)', value: 'STRING_BASIC' },
+];
+
+function AdminTemplateFormModal({
   templateToEdit,
   onClose,
   onSubmit,
@@ -23,6 +33,10 @@ export function AdminTemplateFormModal({
     templateToEdit?.starterCode ??
       `function solution(input) {\n  // Code mẫu khởi tạo cho bài tập\n  return null;\n}`
   );
+  const [generatorType, setGeneratorType] = useState<'TWO_INTEGERS' | 'INTEGER_ARRAY' | 'STRING_BASIC'>(
+    templateToEdit?.generatorType ?? 'INTEGER_ARRAY'
+  );
+  const [languageId, setLanguageId] = useState<number>(templateToEdit?.languageId ?? 62);
 
   // 4 New Constraint Fields for AI Random generation
   const [minLength, setMinLength] = useState<string>(
@@ -39,9 +53,11 @@ export function AdminTemplateFormModal({
   );
 
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setError(null);
 
     if (title.trim().length < 3) {
@@ -53,7 +69,7 @@ export function AdminTemplateFormModal({
       return;
     }
     if (!starterCode.trim()) {
-      setError('Vui lòng nhập mã khởi tạo (starter code).');
+      setError('Vui lòng nhập Mã thực thi bài tập');
       return;
     }
 
@@ -70,8 +86,24 @@ export function AdminTemplateFormModal({
       setError('Giá trị nhỏ nhất của phần tử không được lớn hơn giá trị lớn nhất.');
       return;
     }
+    if (generatorType !== 'TWO_INTEGERS') {
+      if (minLenNum === undefined || maxLenNum === undefined) {
+        setError('Vui lòng nhập số lượng tối thiểu và tối đa của mảng/chuỗi.');
+        return;
+      }
+      if (minLenNum < 1 || maxLenNum > MAX_COLLECTION_SIZE) {
+        setError(`Số lượng phần tử/độ dài chuỗi phải trong khoảng 1 – ${MAX_COLLECTION_SIZE}.`);
+        return;
+      }
+    }
+    if (generatorType !== 'STRING_BASIC' && (minValNum === undefined || maxValNum === undefined)) {
+      setError('Vui lòng nhập giá trị nhỏ nhất và lớn nhất của phần tử.');
+      return;
+    }
 
-    onSubmit({
+    setSaving(true);
+    try {
+      await onSubmit({
       title: title.trim(),
       topic,
       level,
@@ -81,7 +113,14 @@ export function AdminTemplateFormModal({
       maxLength: maxLenNum,
       minValue: minValNum,
       maxValue: maxValNum,
-    });
+      generatorType,
+      languageId,
+      });
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Không lưu được template. Vui lòng thử lại.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -140,6 +179,31 @@ export function AdminTemplateFormModal({
                 ]}
                 value={level}
                 onChange={(val) => setLevel(val as SkillLevel)}
+                showSearch={false}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="auth-field">
+              <span className="auth-label" style={{ marginBottom: '6px' }}>Loại dữ liệu sinh ngẫu nhiên</span>
+              <SearchableSelect
+                options={GENERATOR_TYPES}
+                value={generatorType}
+                onChange={(val) => setGeneratorType(val as 'TWO_INTEGERS' | 'INTEGER_ARRAY' | 'STRING_BASIC')}
+                showSearch={false}
+              />
+            </div>
+
+            <div className="auth-field">
+              <span className="auth-label" style={{ marginBottom: '6px' }}>Ngôn ngữ</span>
+              <SearchableSelect
+                options={[
+                  { label: 'Java (62)', value: "62" },
+                  { label: 'Python (71)', value: "71" },
+                ]}
+                value={languageId.toString()}
+                onChange={(val) => setLanguageId(Number(val))}
                 showSearch={false}
               />
             </div>
@@ -223,7 +287,7 @@ export function AdminTemplateFormModal({
           </div>
 
           <label className="auth-field">
-            <span className="auth-label">Mã khởi tạo mẫu (Starter Code)</span>
+            <span className="auth-label">Mã thực thi bài tập</span>
             <textarea
               rows={4}
               placeholder="function solution(input) { ... }"
@@ -239,8 +303,8 @@ export function AdminTemplateFormModal({
             <button type="button" className="dialog-cancel" onClick={onClose}>
               Huỷ
             </button>
-            <button type="submit" className="dialog-confirm primary">
-              {templateToEdit ? 'Lưu cập nhật' : 'Tạo Template mẫu'}
+            <button type="submit" className="dialog-confirm primary" disabled={saving}>
+              {saving ? 'Đang lưu...' : templateToEdit ? 'Lưu cập nhật' : 'Tạo Template mẫu'}
             </button>
           </div>
         </form>
@@ -248,3 +312,6 @@ export function AdminTemplateFormModal({
     </div>
   );
 }
+
+export { AdminTemplateFormModal };
+export default AdminTemplateFormModal;

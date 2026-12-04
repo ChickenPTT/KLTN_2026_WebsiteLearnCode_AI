@@ -1,10 +1,12 @@
 export type View =
   | 'landing'
   | 'auth'
+  | 'reset-password'
   | 'onboarding'
   | 'self-rate'
   | 'quiz'
   | 'league'
+  | 'contest'
   | 'result'
   | 'practice'
   | 'topics'
@@ -22,6 +24,45 @@ export type View =
   | 'flashcard-match'
   | 'forbidden';
 export type AuthMode = 'login' | 'signup';
+
+/**
+ * 5 muc do kho bai tap, anh xa sang 5 band nang luc.
+ * DB luu chuoi: Easy | MediumEasy | Medium | MediumHard | Hard
+ * Legacy map: Easy->Level1, Medium->Level3, Hard->Level5
+ */
+export type DifficultyLevel = 'Level1' | 'Level2' | 'Level3' | 'Level4' | 'Level5';
+
+export const DIFFICULTY_CEILING: Record<DifficultyLevel, number> = {
+  Level1: 19,
+  Level2: 39,
+  Level3: 59,
+  Level4: 79,
+  Level5: 100,
+};
+
+export const DIFFICULTY_BAND_LABEL: Record<DifficultyLevel, string> = {
+  Level1: 'Mới bắt đầu',
+  Level2: 'Cơ bản',
+  Level3: 'Trung bình',
+  Level4: 'Khá',
+  Level5: 'Nâng cao',
+};
+
+export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  Level1: 'Dễ (Mức 1)',
+  Level2: 'Dễ-trung bình (Mức 2)',
+  Level3: 'Trung bình (Mức 3)',
+  Level4: 'Khó-trung bình (Mức 4)',
+  Level5: 'Khó (Mức 5)',
+};
+
+export const DIFFICULTY_COLORS_UI: Record<DifficultyLevel, { bg: string; color: string; border: string }> = {
+  Level1: { bg: 'rgba(100,116,139,0.12)', color: '#64748b', border: 'rgba(100,116,139,0.3)' },
+  Level2: { bg: 'rgba(16,185,129,0.12)', color: '#10b981', border: 'rgba(16,185,129,0.3)' },
+  Level3: { bg: 'rgba(94,143,250,0.12)', color: '#5e8dfa', border: 'rgba(94,143,250,0.3)' },
+  Level4: { bg: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: 'rgba(245,158,11,0.3)' },
+  Level5: { bg: 'rgba(169,149,255,0.12)', color: '#a995ff', border: 'rgba(169,149,255,0.3)' },
+};
 
 export type SkillLevel = 'beginner' | 'basic' | 'intermediate' | 'advanced' | 'expert';
 
@@ -68,6 +109,7 @@ export interface PracticeProblem {
     java: string;
     python: string;
   };
+  referenceSolution?: string;
   language: string;
   constraints: string[];
   isPublic?: boolean; // Trạng thái công khai cho sinh viên (default true)

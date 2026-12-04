@@ -1,4 +1,4 @@
-import type { SkillLevel } from '@/types';
+import type { DifficultyLevel, SkillLevel } from '@/types';
 
 export type AdminTab = 'dashboard' | 'users' | 'problems' | 'templates' | 'generator' | 'flashcards' | 'league' | 'logs' | 'profile';
 
@@ -37,13 +37,14 @@ export interface SampleTemplate {
   level: SkillLevel;
   description: string;
   starterCode: string;
-  solutionCode?: string;
-  sampleInput?: string;
+  solutionCode?: string;  sampleInput?: string;
   sampleOutput?: string;
   minLength?: number;
   maxLength?: number;
   minValue?: number;
   maxValue?: number;
+  generatorType?: 'TWO_INTEGERS' | 'INTEGER_ARRAY' | 'STRING_BASIC';
+  languageId?: number;
   updatedAt: string;
 }
 
@@ -57,6 +58,11 @@ export interface GeneratedQuestion {
   sampleInput?: string;
   sampleOutput?: string;
   isPublic?: boolean; // Trạng thái xuất bản / public
+  tags?: string[];
+  points?: number;
+  initialCode?: string;
+  testCases?: { input: string; output: string }[];
+  aiGuidePrompt?: string;
 }
 
 export const INITIAL_ACTIVITY_LOGS: ActivityLog[] = [

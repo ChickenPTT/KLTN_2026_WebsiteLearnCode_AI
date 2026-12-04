@@ -1,16 +1,8 @@
-import { useState, useEffect  } from 'react';
+import { useState, useEffect } from 'react';
 import { Header } from '@/layout/Header';
 import { useAuth } from '@/hooks/useAuth';
-import { type PracticeProblem, type AuthMode, type SkillLevel } from '@/types';
-import {
-  getStoredProblems,
-  addProblem,
-  addProblems,
-  updateProblem,
-  deleteProblem,
-  togglePublicProblem,
-  normalizeProblem,
-} from '@/lib/problemService';
+import { invalidatePublishedProblems } from '@/hooks/usePublishedProblems';
+import { TOPIC_INFOS, type PracticeProblem, type AuthMode, type SkillLevel, type TopicInfo } from '@/types';
 
 import {
   type AdminTab,
@@ -19,10 +11,6 @@ import {
   type SampleTemplate,
   type GeneratedQuestion,
   type ActivityLog,
-  MOCK_USERS_LIST,
-  MOCK_SAMPLE_TEMPLATES,
-  INITIAL_ACTIVITY_LOGS,
-  DEFAULT_TOPIC_STATS,
 } from './admin.types';
 import { AdminSidebarNav } from './AdminSidebarNav';
 import { AdminDashboardTab } from './AdminDashboardTab';
@@ -38,6 +26,19 @@ import { AdminAddUserModal } from './AdminAddUserModal';
 import { AdminTemplateDetailModal } from './AdminTemplateDetailModal';
 import { AdminTemplateFormModal } from './AdminTemplateFormModal';
 import { AdminImportExcelModal } from './AdminImportExcelModal';
+import {
+  adminApi,
+  templatesApi,
+  topicsApi,
+  problemsApi,
+  type Template as BackendTemplate,
+  type Topic as BackendTopic,
+  type AdminUser as BackendAdminUser,
+  type AdminDashboardStats as BackendDashboardStats,
+  type BackendProblem,
+  type BackendRole,
+} from '@/lib/api';
+import { toDifficultyLevel, titleFromStatement } from '@/lib/problemsApi';
 import { AdminProfileContent } from './AdminProfileContent';
 
 interface AdminPageProps {
@@ -104,10 +105,235 @@ export function AdminPage({
   }, [controlledLeagueSubTab]);
 
   // Shared state
-  const [users, setUsers] = useState<UserRecord[]>(MOCK_USERS_LIST);
-  const [practiceProblems, setPracticeProblems] = useState<PracticeProblem[]>(() => getStoredProblems());
-  const [sampleTemplates, setSampleTemplates] = useState<SampleTemplate[]>(MOCK_SAMPLE_TEMPLATES);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(INITIAL_ACTIVITY_LOGS);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [practiceProblems, setPracticeProblems] = useState<PracticeProblem[]>([]);
+  const [sampleTemplates, setSampleTemplates] = useState<SampleTemplate[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [dashboardStats, setDashboardStats] = useState<BackendDashboardStats | null>(null);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [dataError, setDataError] = useState<string | null>(null);
+
+  // Topics state — fetch from DB, fallback to hardcoded TOPIC_INFOS
+  const [topicsList, setTopicsList] = useState<TopicInfo[]>(TOPIC_INFOS);
+
+  // Mapping backend level string to SkillLevel
+  const mapLevel = (level: string): SkillLevel => {
+    const l = level.toLowerCase();
+    if (l === 'beginner' || l === 'basic' || l === 'intermediate' || l === 'advanced' || l === 'expert') {
+      return l as SkillLevel;
+    }
+    return 'basic';
+  };
+
+  // Mapping backend Template to frontend SampleTemplate
+  const mapTemplate = (t: BackendTemplate): SampleTemplate => ({
+    id: String(t.id),
+    title: t.name,
+    topic: t.topic?.name ?? 'Khác',
+    level: mapLevel(t.level),
+    description: t.statementPattern,
+    starterCode: t.referenceSolutionCode,
+    minLength: t.minN ?? undefined,
+    maxLength: t.maxN ?? undefined,
+    minValue: t.minValue ?? undefined,
+    maxValue: t.maxValue ?? undefined,
+    generatorType: t.generatorType,
+    languageId: t.languageId,
+    updatedAt: t.createdAt ? new Date(t.createdAt).toLocaleDateString('vi-VN') : new Date().toLocaleDateString('vi-VN'),
+  });
+
+  // Mapping backend Topic to frontend TopicInfo (dùng TOPIC_INFOS làm reference cho icon/description)
+  const mapTopic = (t: BackendTopic): TopicInfo => {
+    const known = TOPIC_INFOS.find((ti) => ti.name.toLowerCase() === t.name.toLowerCase());
+    if (known) {
+      return { ...known, problemCount: 0, difficulties: { beginner: 0, basic: 0, intermediate: 0, advanced: 0, expert: 0 } };
+    }
+    const slug = t.name.toLowerCase().replace(/\s+/g, '-');
+    return {
+      name: t.name,
+      slug,
+      title: t.name,
+      icon: 'Layers',
+      description: `Chủ đề: ${t.name}`,
+      problemCount: 0,
+      difficulties: { beginner: 0, basic: 0, intermediate: 0, advanced: 0, expert: 0 },
+    };
+  };
+
+  // Mapping backend AdminUser to frontend UserRecord
+  const mapAdminUser = (u: BackendAdminUser): UserRecord => ({
+    id: String(u.id),
+    name: u.fullName,
+    email: u.email,
+    role: u.role.toLowerCase() as 'student' | 'teacher' | 'admin',
+    solvedCount: u.solvedCount,
+    status: u.active ? 'active' : 'suspended',
+    joinDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : new Date().toLocaleDateString('vi-VN'),
+  });
+
+  // Mapping backend Problem level to frontend difficulty
+  const mapDifficulty = (level: string): SkillLevel => toDifficultyLevel(level);
+
+  // Mapping backend Problem to frontend PracticeProblem
+  const mapBackendProblem = (p: BackendProblem): PracticeProblem => ({
+    id: String(p.id),
+    // Cùng quy tắc với trang học viên (toPracticeProblem): tên template, nếu không có thì dòng đầu của đề
+    title: p.templateName?.trim() || titleFromStatement(p.statement, p.id),
+    topic: p.topic,
+    difficulty: mapDifficulty(p.level),
+    description: p.statement,
+    examples: (p.samples ?? []).map(s => ({ input: s.input, output: s.expectedOutput })),
+    starterCode: '',
+    referenceSolution: p.referenceSolution ?? undefined,
+    language: 'java',
+    constraints: [],
+    isPublic: p.status === 'PUBLISHED',
+    isAiGenerated: p.sourceType === 'AI_GENERATED',
+    // Backend không lưu cờ "đã kiểm thử": bài AI đã PUBLISHED nghĩa là đã qua bước kiểm thử
+    // trước khi public -> coi như đã duyệt, tránh reload xong bị rơi lại tab "Đề cần duyệt".
+    isVerified: p.sourceType !== 'AI_GENERATED' || p.status === 'PUBLISHED',
+  });
+
+  // Mapping backend AuditLog to frontend ActivityLog
+  const mapAuditLog = (log: { id: number; action: string; user: string; target: string; time: string }): ActivityLog => ({
+    id: String(log.id),
+    user: log.user,
+    action: log.action as 'CREATE' | 'UPDATE' | 'DELETE' | 'TOGGLE',
+    target: log.target,
+    time: log.time,
+  });
+
+  // Fetch all admin data from API on mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        const results = await Promise.allSettled([
+          adminApi.getDashboardStats(),
+          adminApi.getUsers(),
+          templatesApi.list(),
+          topicsApi.list(),
+          problemsApi.listAll(),
+          adminApi.getAuditLogs(),
+        ]);
+
+        if (cancelled) return;
+
+        // Dashboard stats
+        if (results[0].status === 'fulfilled') {
+          setDashboardStats(results[0].value);
+        }
+
+        // Users
+        if (results[1].status === 'fulfilled' && results[1].value.length > 0) {
+          setUsers(results[1].value.map(mapAdminUser));
+        }
+
+        // Templates
+        if (results[2].status === 'fulfilled') {
+          setSampleTemplates(results[2].value.map(mapTemplate));
+        }
+
+        // Topics
+        if (results[3].status === 'fulfilled' && results[3].value.length > 0) {
+          setTopicsList(results[3].value.map(mapTopic));
+        }
+
+        // Problems
+        if (results[4].status === 'fulfilled' && results[4].value.length > 0) {
+          setPracticeProblems(results[4].value.map(mapBackendProblem));
+        }
+
+        // Audit Logs — load from dedicated API
+        if (results[5].status === 'fulfilled' && results[5].value.length > 0) {
+          setActivityLogs(results[5].value.map(mapAuditLog));
+        }
+
+        setDataError(null);
+      } catch (err) {
+        if (!cancelled) {
+          setDataError('Không thể tải dữ liệu từ máy chủ.');
+        }
+      } finally {
+        if (!cancelled) {
+          setDataLoading(false);
+        }
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Refresh functions to reload data from API after CRUD operations
+  const refreshProblems = async () => {
+    try {
+      const allProblems = await problemsApi.listAll();
+      if (allProblems.length > 0) {
+        setPracticeProblems(allProblems.map(mapBackendProblem));
+      }
+    } catch {
+      // Keep existing data if refresh fails
+    }
+  };
+
+  const refreshDashboardStats = async () => {
+    try {
+      setDashboardStats(await adminApi.getDashboardStats());
+    } catch {
+      // Keep existing data if refresh fails
+    }
+  };
+
+  // Auto-refresh data when switching tabs (số liệu dashboard thay đổi sau khi sinh đề / public bài)
+  useEffect(() => {
+    if (activeTab === 'problems') {
+      refreshProblems();
+    }
+    if (activeTab === 'dashboard') {
+      refreshDashboardStats();
+      refreshProblems();
+    }
+    if (activeTab === 'templates') {
+      refreshTemplates();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  const refreshUsers = async () => {
+    try {
+      const allUsers = await adminApi.getUsers();
+      if (allUsers.length > 0) {
+        setUsers(allUsers.map(mapAdminUser));
+      }
+    } catch {
+      // Keep existing data if refresh fails
+    }
+  };
+
+  const refreshTemplates = async () => {
+    try {
+      const allTemplates = await templatesApi.list();
+      setSampleTemplates(allTemplates.map(mapTemplate));
+    } catch {
+      // Keep existing data if refresh fails
+    }
+  };
+
+  const refreshAuditLogs = async () => {
+    try {
+      const logs = await adminApi.getAuditLogs();
+      if (logs.length > 0) {
+        setActivityLogs(logs.map(mapAuditLog));
+      }
+    } catch {
+      // Keep existing data if refresh fails
+    }
+  };
 
   // User Modals state
   const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
@@ -120,234 +346,262 @@ export function AdminPage({
   const [showImportExcelModal, setShowImportExcelModal] = useState(false);
 
   // ── USER HANDLERS ──
-  const handleToggleStatus = (id: string) => {
+  const handleToggleStatus = async (id: string) => {
     const targetUser = users.find((u) => u.id === id);
-    const newStatusLabel = targetUser?.status === 'active' ? 'Đã khóa' : 'Hoạt động';
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id ? { ...u, status: u.status === 'active' ? 'suspended' : 'active' } : u,
-      ),
-    );
-    if (selectedUser && selectedUser.id === id) {
-      setSelectedUser((prev) =>
-        prev ? { ...prev, status: prev.status === 'active' ? 'suspended' : 'active' } : null,
+    const backendId = Number(id);
+    try {
+      const updated = await adminApi.toggleUserStatus(backendId);
+      // Refresh users list from API
+      await refreshUsers();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+    } catch {
+      // Fallback: cập nhật local
+      setActivityLogs((prev) => [
+        {
+          id: `log-${Date.now()}`,
+          user: user?.name ?? 'Quản trị viên',
+          action: 'TOGGLE',
+          target: `Chuyển trạng thái ${targetUser?.name ?? 'tài khoản'} sang: ${targetUser?.status === 'active' ? 'Đã khóa' : 'Hoạt động'}`,
+          time: 'Vừa xong',
+        },
+        ...prev,
+      ]);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === id ? { ...u, status: u.status === 'active' ? 'suspended' : 'active' } : u,
+        ),
       );
     }
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'TOGGLE',
-        target: `Chuyển trạng thái ${targetUser?.name ?? 'tài khoản'} sang: ${newStatusLabel}`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
   };
 
-  const handleDeleteUser = (id: string) => {
+  const handleDeleteUser = async (id: string) => {
     const targetUser = users.find((u) => u.id === id);
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-    if (selectedUser?.id === id) {
-      setSelectedUser(null);
+    const backendId = Number(id);
+    try {
+      await adminApi.deleteUser(backendId);
+      // Refresh users list from API
+      await refreshUsers();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+      if (selectedUser?.id === id) {
+        setSelectedUser(null);
+      }
+    } catch {
+      // Fallback: cập nhật local
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      if (selectedUser?.id === id) {
+        setSelectedUser(null);
+      }
     }
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'DELETE',
-        target: `Xóa tài khoản người dùng: ${targetUser?.name ?? id}`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
   };
 
-  const handleAddUser = (userForm: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }) => {
-    const newUser: UserRecord = {
-      id: `usr-${Date.now()}`,
-      name: userForm.name,
-      email: userForm.email,
-      role: userForm.role,
-      status: 'active',
-      solvedCount: 0,
-      joinDate: new Date().toLocaleDateString('vi-VN'),
-    };
-    setUsers((prev) => [newUser, ...prev]);
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'CREATE',
-        target: `Thêm mới tài khoản: ${newUser.name} (${newUser.role})`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
+  const handleAddUser = async (newUserData: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }) => {
+    try {
+      const backendRole = newUserData.role.toUpperCase() as BackendRole;
+      const created = await adminApi.createUser({
+        fullName: newUserData.name,
+        email: newUserData.email,
+        password: 'changeme123',
+        role: backendRole,
+      });
+      const mapped = mapAdminUser(created);
+      // Refresh users list from API
+      await refreshUsers();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+    } catch {
+      // Fallback: tạo local
+      setActivityLogs((prev) => [
+        {
+          id: `log-${Date.now()}`,
+          user: user?.name ?? 'Quản trị viên',
+          action: 'CREATE',
+          target: `Thêm mới tài khoản: ${newUserData.name} (${newUserData.role})`,
+          time: 'Vừa xong',
+        },
+        ...prev,
+      ]);
+      const newUser: UserRecord = {
+        id: `u-${Date.now()}`,
+        ...newUserData,
+        solvedCount: 0,
+        status: 'active',
+        joinDate: new Date().toLocaleDateString('vi-VN'),
+      };
+      setUsers((prev) => [newUser, ...prev]);
+    }
     setShowAddUserModal(false);
   };
 
-  const handleSaveUserDetail = (updatedData: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }): boolean => {
+  const handleSaveUserDetail = async (updatedUserData: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }): Promise<boolean> => {
     if (!selectedUser) return false;
-    const updatedUser: UserRecord = {
-      ...selectedUser,
-      name: updatedData.name,
-      email: updatedData.email,
-      role: updatedData.role,
-    };
-    setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
-    setSelectedUser(updatedUser);
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'UPDATE',
-        target: `Cập nhật thông tin chi tiết tài khoản: ${updatedUser.name}`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
-    return true;
+    const backendId = Number(selectedUser.id);
+    try {
+      const backendRole = updatedUserData.role.toUpperCase() as BackendRole;
+      const updated = await adminApi.updateUser(backendId, {
+        fullName: updatedUserData.name,
+        email: updatedUserData.email,
+        role: backendRole,
+      });
+      const mapped = mapAdminUser(updated);
+      // Refresh users list from API
+      await refreshUsers();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+      setSelectedUser(mapped);
+      return true;
+    } catch {
+      // Fallback: cập nhật local
+      setActivityLogs((prev) => [
+        {
+          id: `log-${Date.now()}`,
+          user: user?.name ?? 'Quản trị viên',
+          action: 'UPDATE',
+          target: `Cập nhật thông tin chi tiết tài khoản: ${updatedUserData.name}`,
+          time: 'Vừa xong',
+        },
+        ...prev,
+      ]);
+      const updatedUser: UserRecord = { ...selectedUser, ...updatedUserData };
+      setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
+      setSelectedUser(updatedUser);
+      return true;
+    }
   };
 
   // ── PROBLEM HANDLERS ──
-  const handleDeleteProblem = (id: string) => {
+  const handleDeleteProblem = async (id: string) => {
     const targetProb = practiceProblems.find((p) => p.id === id);
-    deleteProblem(id);
-    setPracticeProblems(getStoredProblems());
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'DELETE',
-        target: `Xóa bài tập luyện code: "${targetProb?.title ?? id}"`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
+    const backendId = Number(id);
+    try {
+      await problemsApi.delete(backendId);
+      // Refresh problems list from API
+      await refreshProblems();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+    } catch {
+      // Fallback: cập nhật local
+      setActivityLogs((prev) => [
+        {
+          id: `log-${Date.now()}`,
+          user: user?.name ?? 'Quản trị viên',
+          action: 'DELETE',
+          target: `Xóa bài tập luyện code: "${targetProb?.title ?? id}"`,
+          time: 'Vừa xong',
+        },
+        ...prev,
+      ]);
+      setPracticeProblems((prev) => prev.filter((p) => p.id !== id));
+    }
   };
 
-  const handleTogglePublicProblem = (id: string) => {
+  const handleTogglePublicProblem = async (id: string) => {
     const targetProb = practiceProblems.find((p) => p.id === id);
-    const toggled = togglePublicProblem(id);
-    const isNowPublic = toggled?.isPublic ?? true;
-    setPracticeProblems(getStoredProblems());
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'TOGGLE',
-        target: `Đổi trạng thái hiển thị bài "${targetProb?.title}" sang: ${
-          isNowPublic ? 'Công khai' : 'Ẩn'
-        }`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
+    const backendId = Number(id);
+    const isNowPublic = !(targetProb?.isPublic ?? true);
+    try {
+      if (isNowPublic) {
+        await problemsApi.publish(backendId);
+      } else {
+        await problemsApi.unpublish(backendId);
+      }
+      invalidatePublishedProblems();
+      // Refresh problems list from API
+      await refreshProblems();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+    } catch (err) {
+      // Không cập nhật giả ở giao diện: backend chưa đổi thì học viên cũng sẽ không thấy bài
+      const reason = err instanceof Error ? err.message : 'Lỗi không xác định';
+      window.alert(
+        `Không thể ${isNowPublic ? 'xuất bản' : 'ẩn'} bài "${targetProb?.title ?? id}".\nLý do: ${reason}`,
+      );
+    }
   };
 
   // ── GENERATOR & TEMPLATE HANDLERS ──
-  const handlePublishQuestion = (question: GeneratedQuestion) => {
-    const newProb = addProblem({
-      ...normalizeProblem(question),
-      isPublic: true,
-      isAiGenerated: true,
-      isVerified: true,
-      updatedAt: 'Vừa xong',
-    });
-    setPracticeProblems(getStoredProblems());
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'CREATE',
-        target: `Xuất bản bài tập AI tạo tự động: "${question.title}" vào Ngân hàng đề`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
-  };
-
-  const handlePublishAllQuestions = (questions: GeneratedQuestion[]) => {
-    addProblems(
-      questions.map((q) => ({
-        ...normalizeProblem(q),
-        isPublic: true,
-        isAiGenerated: true,
-        isVerified: true,
-        updatedAt: 'Vừa xong',
-      }))
-    );
-    setPracticeProblems(getStoredProblems());
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'CREATE',
-        target: `Xuất bản hàng loạt ${questions.length} bài tập AI vào Ngân hàng đề`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
-  };
-
-  const handleSaveTemplate = (tplData: Omit<SampleTemplate, 'id' | 'updatedAt'>) => {
-    if (templateToEdit) {
-      setSampleTemplates((prev) =>
-        prev.map((t) =>
-          t.id === templateToEdit.id
-            ? { ...tplData, id: t.id, updatedAt: new Date().toLocaleDateString('vi-VN') }
-            : t,
-        ),
-      );
-      setActivityLogs((prev) => [
-        {
-          id: `log-${Date.now()}`,
-          user: user?.name ?? 'Quản trị viên Demo',
-          action: 'UPDATE',
-          target: `Cập nhật Template bài mẫu: "${tplData.title}"`,
-          time: 'Vừa xong',
-        },
-        ...prev,
-      ]);
-    } else {
-      const newTpl: SampleTemplate = {
-        id: `tpl-${Date.now()}`,
-        ...tplData,
-        updatedAt: new Date().toLocaleDateString('vi-VN'),
-      };
-      setSampleTemplates((prev) => [newTpl, ...prev]);
-      setActivityLogs((prev) => [
-        {
-          id: `log-${Date.now()}`,
-          user: user?.name ?? 'Quản trị viên Demo',
-          action: 'CREATE',
-          target: `Thêm mới Template bài mẫu: "${tplData.title}"`,
-          time: 'Vừa xong',
-        },
-        ...prev,
-      ]);
+  // Bài sinh từ generator được lưu ở trạng thái DRAFT -> phải gọi API publish thì mới thực sự public
+  // Ném lỗi nếu có bài xuất bản thất bại để tab Sinh bài báo đúng kết quả
+  const publishGeneratedOnBackend = async (questions: GeneratedQuestion[]) => {
+    const backendIds = questions.map((q) => Number(q.id));
+    if (backendIds.some((id) => !Number.isFinite(id))) {
+      throw new Error('Có bài chưa được lưu trên hệ thống nên không thể xuất bản.');
     }
+    const results = await Promise.allSettled(backendIds.map((id) => problemsApi.publish(id)));
+    invalidatePublishedProblems();
+    await refreshProblems();
+    await refreshAuditLogs();
+
+    const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed.length > 0) {
+      const reason = failed[0].reason instanceof Error ? failed[0].reason.message : 'Lỗi không xác định';
+      throw new Error(`${failed.length}/${backendIds.length} bài xuất bản thất bại. Lý do: ${reason}`);
+    }
+  };
+
+  const handlePublishQuestion = (question: GeneratedQuestion) => publishGeneratedOnBackend([question]);
+
+  const handlePublishAllQuestions = (questions: GeneratedQuestion[]) => publishGeneratedOnBackend(questions);
+
+  // Lưu template lên backend. KHÔNG còn fallback "tạo/sửa local" khi API lỗi: template local chỉ nằm
+  // trong state (mất khi chuyển trang/F5) và tab Sinh đề không thấy vì tab đó đọc thẳng từ API.
+  // Lỗi được ném ra để AdminTemplateFormModal hiện đúng thông báo của backend và giữ form mở.
+  const handleSaveTemplate = async (tplData: Omit<SampleTemplate, 'id' | 'updatedAt'>) => {
+    const payload = {
+      name: tplData.title,
+      topic: tplData.topic,
+      level: tplData.level,
+      generatorType: tplData.generatorType ?? 'TWO_INTEGERS',
+      minN: tplData.minLength ?? undefined,
+      maxN: tplData.maxLength ?? undefined,
+      minValue: tplData.minValue ?? undefined,
+      maxValue: tplData.maxValue ?? undefined,
+      statementPattern: tplData.description,
+      referenceSolutionCode: tplData.starterCode,
+      languageId: tplData.languageId ?? 62,
+    };
+    if (templateToEdit) {
+      await templatesApi.update(Number(templateToEdit.id), payload);
+    } else {
+      await templatesApi.create(payload);
+    }
+    // Đồng bộ lại danh sách từ DB (nguồn dữ liệu duy nhất)
+    setSampleTemplates((await templatesApi.list()).map(mapTemplate));
+    await refreshAuditLogs();
     setShowTemplateFormModal(false);
     setTemplateToEdit(null);
   };
 
-  const handleDeleteTemplate = (id: string) => {
+  const handleDeleteTemplate = async (id: string) => {
     const targetTpl = sampleTemplates.find((t) => t.id === id);
-    setSampleTemplates((prev) => prev.filter((t) => t.id !== id));
-    if (selectedTemplateForDetail?.id === id) {
-      setSelectedTemplateForDetail(null);
+    const backendId = Number(id);
+    try {
+      await templatesApi.delete(backendId);
+      // Refresh templates list from API
+      await refreshTemplates();
+      // Refresh audit logs from API
+      await refreshAuditLogs();
+      if (selectedTemplateForDetail?.id === id) {
+        setSelectedTemplateForDetail(null);
+      }
+    } catch {
+      // Fallback: cập nhật local
+      setActivityLogs((prev) => [
+        {
+          id: `log-${Date.now()}`,
+          user: user?.name ?? 'Quản trị viên',
+          action: 'DELETE',
+          target: `Xóa Template bài mẫu: "${targetTpl?.title ?? id}"`,
+          time: 'Vừa xong',
+        },
+        ...prev,
+      ]);
+      setSampleTemplates((prev) => prev.filter((t) => t.id !== id));
+      if (selectedTemplateForDetail?.id === id) {
+        setSelectedTemplateForDetail(null);
+      }
     }
-    setActivityLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        user: user?.name ?? 'Quản trị viên Demo',
-        action: 'DELETE',
-        target: `Xóa Template bài mẫu: "${targetTpl?.title ?? id}"`,
-        time: 'Vừa xong',
-      },
-      ...prev,
-    ]);
   };
 
   const handleImportTemplates = (importedTemplates: SampleTemplate[]) => {
@@ -363,6 +617,10 @@ export function AdminPage({
       ...prev,
     ]);
     setShowImportExcelModal(false);
+  };
+
+  const handleRemoveTopic = (topicName: string) => {
+    setTopicsList((prev) => prev.filter((t) => t.name !== topicName));
   };
 
   return (
@@ -400,6 +658,7 @@ export function AdminPage({
               templates={sampleTemplates as any}
               problems={practiceProblems}
               activityLogs={activityLogs}
+              dashboardStats={dashboardStats}
               onGoGenerator={() => setActiveTab('generator')}
               onNavigateTab={(tab) => setActiveTab(tab)}
             />
@@ -412,6 +671,7 @@ export function AdminPage({
               onOpenUserDetail={(u) => setSelectedUser(u)}
               onToggleStatus={handleToggleStatus}
               onDeleteUser={handleDeleteUser}
+              currentUserId={user?.id}
             />
           )}
 
@@ -419,21 +679,21 @@ export function AdminPage({
             <AdminProblemsTab
               problems={practiceProblems}
               onAddProblem={(newProb) => {
-                if (newProb) {
-                  addProblem(newProb);
-                  setPracticeProblems(getStoredProblems());
-                }
+                // AdminProblemsTab da goi API tao bai; o day chi cap nhat danh sach + cache phia hoc vien
+                if (newProb) setPracticeProblems((prev) => [newProb, ...prev]);
+                invalidatePublishedProblems();
               }}
               onEditProblem={(updatedProb) => {
-                updateProblem(updatedProb);
-                setPracticeProblems(getStoredProblems());
+                setPracticeProblems((prev) =>
+                  prev.map((p) => (p.id === updatedProb.id ? updatedProb : p))
+                );
+                invalidatePublishedProblems();
               }}
               onDeleteProblem={handleDeleteProblem}
               onTogglePublicStatus={handleTogglePublicProblem}
               onViewDetail={() => {}}
               onAddGeneratedProblems={(newProbs) => {
-                addProblems(newProbs);
-                setPracticeProblems(getStoredProblems());
+                setPracticeProblems((prev) => [...newProbs, ...prev]);
               }}
               onGoGenerator={() => setActiveTab('generator')}
             />
@@ -442,6 +702,10 @@ export function AdminPage({
           {activeTab === 'templates' && (
             <AdminTemplatesTab
               templates={sampleTemplates}
+              loading={dataLoading}
+              error={dataError}
+              topicsList={topicsList}
+              onRemoveTopic={handleRemoveTopic}
               onOpenAddTplModal={() => {
                 setTemplateToEdit(null);
                 setShowTemplateFormModal(true);
@@ -460,6 +724,17 @@ export function AdminPage({
             <AdminGeneratorTab
               onPublishQuestion={handlePublishQuestion}
               onPublishAllQuestions={handlePublishAllQuestions}
+              onNavigateToProblems={async () => {
+                await refreshProblems();
+                setActiveTab('problems');
+              }}
+            />
+          )}
+
+          {activeTab === 'logs' && (
+            <AdminAuditLogsTab
+              activityLogs={activityLogs}
+              onBackToDashboard={() => setActiveTab('dashboard')}
             />
           )}
 
@@ -502,13 +777,6 @@ export function AdminPage({
             />
           )}
 
-          {activeTab === 'logs' && (
-            <AdminAuditLogsTab
-              activityLogs={activityLogs}
-              onBackToDashboard={() => setActiveTab('dashboard')}
-            />
-          )}
-
           {activeTab === 'profile' && (
             <AdminProfileContent onBack={() => setActiveTab('dashboard')} />
           )}
@@ -534,6 +802,7 @@ export function AdminPage({
           onDeleteUser={handleDeleteUser}
           onToggleStatus={handleToggleStatus}
           onSaveUserDetail={handleSaveUserDetail}
+          currentUserId={user?.id}
         />
       )}
 

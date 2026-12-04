@@ -10,6 +10,11 @@
   background: #090b10;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-body: #cbd5e1;
+  --border-divider: #1e293b;
+  --surface-inset: rgba(0, 0, 0, 0.22);
 }
 
 * { box-sizing: border-box; }
@@ -20,7 +25,7 @@ button { cursor: pointer; }
 
 h1, h2, h3, h4, h5, h6 { font-family: inherit; }
 
-/* ===== Brand (stylized "Mnemonic") ===== */
+/* ===== Brand (stylized "Mnemonic") ==assessment-primary=== */
 .brand { color: transparent; background: transparent; border: 0; display: flex; align-items: center; gap: 9px; padding: 0; font-family: 'Sora', sans-serif; font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
 .brand-button { background: transparent; border: 0; padding: 0; display: flex; align-items: center; }
 .brand-mark { color: #7ba1ff; display: grid; place-items: center; filter: drop-shadow(0 0 8px rgba(100, 140, 255, .35)); }
@@ -1113,6 +1118,10 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   gap: 12px;
 }
 
+.footer-copyright { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.footer-legal a { color: inherit; text-decoration: none; }
+.footer-legal a:hover { color: #81a6ff; text-decoration: underline; }
+
 .footer-copyright strong,
 .footer-signature strong {
   color: #cbd5e1;
@@ -1266,6 +1275,143 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .auth-switch { text-align: center; color: #7d8499; font-size: 13px; margin-top: 22px; }
 .auth-switch button { background: transparent; border: 0; color: #6b8af5; font-weight: 700; padding: 0; font-size: 13px; }
 .auth-switch button:hover { color: #8eaaff; }
+
+/* Link nhỏ "Quên mật khẩu?" dưới nút Đăng nhập */
+.auth-forgot-link {
+  align-self: center; background: transparent; border: 0; padding: 2px 4px;
+  color: #6b8af5; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.auth-forgot-link:hover { color: #8eaaff; text-decoration: underline; }
+
+/* ===== Auth Fixed Light Theme (Login / Sign Up / Reset Password) ===== */
+.auth-shell.auth-light-fixed {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-visual {
+  background: linear-gradient(160deg, #eff6ff 0%, #e0e7ff 52%, #dbeafe 100%) !important;
+  border-right: 1px solid #e2e8f0 !important;
+}
+.auth-shell.auth-light-fixed .auth-visual::after {
+  background: radial-gradient(circle at 50% 25%, rgba(75, 120, 245, 0.16), transparent 55%) !important;
+}
+.auth-shell.auth-light-fixed .auth-visual-glow {
+  background: #60a5fa !important;
+  opacity: 0.22 !important;
+}
+.auth-shell.auth-light-fixed .brand-mark {
+  color: #2563eb !important;
+  filter: drop-shadow(0 2px 6px rgba(37, 99, 235, 0.22)) !important;
+}
+.auth-shell.auth-light-fixed .brand-text {
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #7e22ce 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.auth-shell.auth-light-fixed .auth-visual-title {
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-visual-copy {
+  color: #334155 !important;
+}
+.auth-shell.auth-light-fixed .auth-visual-stats strong {
+  color: #1d4ed8 !important;
+}
+.auth-shell.auth-light-fixed .auth-visual-stats span {
+  color: #475569 !important;
+}
+.auth-shell.auth-light-fixed .auth-form-side {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-back {
+  color: #475569 !important;
+  background: transparent !important;
+}
+.auth-shell.auth-light-fixed .auth-back:hover {
+  color: #2563eb !important;
+  background: rgba(37, 99, 235, 0.08) !important;
+}
+.auth-shell.auth-light-fixed .auth-form-title {
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-form-sub {
+  color: #475569 !important;
+}
+.auth-shell.auth-light-fixed .auth-form-sub strong {
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-divider::before,
+.auth-shell.auth-light-fixed .auth-divider::after {
+  background: #e2e8f0 !important;
+}
+.auth-shell.auth-light-fixed .auth-divider span {
+  color: #64748b !important;
+}
+.auth-shell.auth-light-fixed .auth-label {
+  color: #334155 !important;
+}
+.auth-shell.auth-light-fixed .auth-input-icon,
+.auth-shell.auth-light-fixed .auth-eye {
+  color: #64748b !important;
+}
+.auth-shell.auth-light-fixed .auth-eye:hover {
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-input-wrap input {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .auth-input-wrap input::placeholder {
+  color: #94a3b8 !important;
+}
+.auth-shell.auth-light-fixed .auth-input-wrap input:focus {
+  background: #ffffff !important;
+  border-color: #4b78f5 !important;
+  box-shadow: 0 0 0 3px rgba(75, 120, 245, 0.16) !important;
+}
+.auth-shell.auth-light-fixed .auth-submit {
+  background: #4b78f5 !important;
+  border-color: #4b78f5 !important;
+  color: #ffffff !important;
+}
+.auth-shell.auth-light-fixed .auth-submit:hover {
+  background: #3b68e5 !important;
+}
+.auth-shell.auth-light-fixed .auth-forgot-link,
+.auth-shell.auth-light-fixed .auth-switch button {
+  color: #2563eb !important;
+}
+.auth-shell.auth-light-fixed .auth-switch {
+  color: #475569 !important;
+}
+.auth-shell.auth-light-fixed .submit-result-modal {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16) !important;
+}
+.auth-shell.auth-light-fixed .submit-result-modal .submit-result-title {
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .submit-result-modal .submit-result-sub {
+  color: #475569 !important;
+}
+.auth-shell.auth-light-fixed .submit-result-modal .dialog-close {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+.auth-shell.auth-light-fixed .submit-result-modal .secondary-button {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+.auth-shell.auth-light-fixed .submit-result-modal .primary-button {
+  background: #4b78f5 !important;
+  color: #ffffff !important;
+}
 
 /* ===== Shared page shell ===== */
 .page-shell { min-height: 100vh; background: #090b10; display: flex; flex-direction: column; }
@@ -3131,6 +3277,9 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   padding: 32px;
   max-width: 720px;
   width: 100%;
+  /* Overlay là position:fixed nên không cuộn được: nội dung dài phải cuộn bên trong modal */
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
   box-shadow: 0 24px 64px rgba(0,0,0,.65);
   animation: slide-up .18s ease;
 }
@@ -3154,6 +3303,9 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   border: 1px solid #1e2434;
   border-radius: 10px;
   overflow: hidden;
+  /* overflow:hidden làm min-height của flex item = 0 -> trong khung cuộn dạng flex-column (modal xem
+     chi tiết đề) khối này bị co lại, cắt mất phần code và thanh cuộn. Không cho co. */
+  flex-shrink: 0;
 }
 .history-code-header {
   background: #0e1219;
@@ -5969,6 +6121,11 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .light-mode, html[data-theme="light"], body.light-mode {
   color: #0f172a !important;
   background-color: #f8fafc !important;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-body: #334155;
+  --border-divider: #e2e8f0;
+  --surface-inset: #f8fafc;
 }
 
 .light-mode .site-shell,
@@ -6239,17 +6396,17 @@ html[data-theme="light"] .hero-word-challenge {
   color: #2563eb !important;
 }
 
-.light-mode h1,
-.light-mode h2,
-.light-mode h3,
-.light-mode h4,
+.light-mode h1:not(.league-hero-banner *):not(.season-card-hero *):not(.contest-hero-header *):not(.admin-league-hero-card *),
+.light-mode h2:not(.league-hero-banner *):not(.season-card-hero *):not(.contest-hero-header *):not(.admin-league-hero-card *),
+.light-mode h3:not(.league-hero-banner *):not(.season-card-hero *):not(.contest-hero-header *):not(.admin-league-hero-card *),
+.light-mode h4:not(.league-hero-banner *):not(.season-card-hero *):not(.contest-hero-header *):not(.admin-league-hero-card *),
 .light-mode .admin-page-title,
 .light-mode .topic-card-name,
 .light-mode .section-heading h2 {
   color: #0f172a !important;
 }
 
-.light-mode p,
+.light-mode p:not(.league-hero-banner *):not(.season-card-hero *):not(.contest-hero-header *):not(.admin-league-hero-card *),
 .light-mode .hero-copy,
 .light-mode .admin-page-sub,
 .light-mode .topic-card-desc,
@@ -13117,11 +13274,12 @@ html[data-theme="light"] .fc-match-victory-box {
 }
 
 .shimmer-text {
+  color: #ffffff;
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.7) 0%,
+    rgba(255, 255, 255, 0.86) 0%,
     #ffffff 50%,
-    rgba(255, 255, 255, 0.7) 100%
+    rgba(255, 255, 255, 0.86) 100%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;
@@ -13151,6 +13309,154 @@ html[data-theme="light"] .fc-match-victory-box {
 .league-page {
   background-color: #090b10 !important;
   color: #f8f9fc !important;
+}
+
+/* ── Self-Contained Colored Hero & Card Headers (Consistent in Light & Dark Mode) ── */
+.league-hero-banner,
+.light-mode .league-hero-banner,
+html[data-theme="light"] .league-hero-banner {
+  color: #ffffff !important;
+}
+.league-hero-banner .league-hero-title,
+.light-mode .league-hero-banner .league-hero-title,
+html[data-theme="light"] .league-hero-banner .league-hero-title {
+  color: #ffffff !important;
+}
+.league-hero-banner .shimmer-text,
+.light-mode .league-hero-banner .shimmer-text,
+html[data-theme="light"] .league-hero-banner .shimmer-text {
+  color: #ffffff !important;
+  background: linear-gradient(90deg, #ede9fe 0%, #ffffff 50%, #ede9fe 100%) !important;
+  background-size: 200% 100% !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.league-hero-banner .league-hero-desc,
+.league-hero-banner .league-hero-meta,
+.league-hero-banner .league-hero-progress-label,
+.league-hero-banner .league-hero-countdown-title,
+.league-hero-banner .league-hero-countdown-unit,
+.league-hero-banner .league-hero-stat-label,
+.light-mode .league-hero-banner .league-hero-desc,
+.light-mode .league-hero-banner .league-hero-meta,
+.light-mode .league-hero-banner .league-hero-progress-label,
+.light-mode .league-hero-banner .league-hero-countdown-title,
+.light-mode .league-hero-banner .league-hero-countdown-unit,
+.light-mode .league-hero-banner .league-hero-stat-label,
+html[data-theme="light"] .league-hero-banner .league-hero-desc,
+html[data-theme="light"] .league-hero-banner .league-hero-meta,
+html[data-theme="light"] .league-hero-banner .league-hero-progress-label,
+html[data-theme="light"] .league-hero-banner .league-hero-countdown-title,
+html[data-theme="light"] .league-hero-banner .league-hero-countdown-unit,
+html[data-theme="light"] .league-hero-banner .league-hero-stat-label {
+  color: #f3e8ff !important;
+}
+.league-hero-banner .league-hero-stat-value,
+.league-hero-banner .league-hero-countdown-box,
+.league-hero-banner .league-hero-progress-label span:last-child,
+.light-mode .league-hero-banner .league-hero-stat-value,
+.light-mode .league-hero-banner .league-hero-countdown-box,
+.light-mode .league-hero-banner .league-hero-progress-label span:last-child,
+html[data-theme="light"] .league-hero-banner .league-hero-stat-value,
+html[data-theme="light"] .league-hero-banner .league-hero-countdown-box,
+html[data-theme="light"] .league-hero-banner .league-hero-progress-label span:last-child {
+  color: #ffffff !important;
+}
+.league-hero-banner .league-hero-countdown-card,
+.light-mode .league-hero-banner .league-hero-countdown-card,
+html[data-theme="light"] .league-hero-banner .league-hero-countdown-card {
+  background-color: rgba(15, 10, 42, 0.34) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+.league-hero-banner .league-hero-countdown-box,
+.light-mode .league-hero-banner .league-hero-countdown-box,
+html[data-theme="light"] .league-hero-banner .league-hero-countdown-box {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+.league-hero-banner .league-hero-stat-box,
+.light-mode .league-hero-banner .league-hero-stat-box,
+html[data-theme="light"] .league-hero-banner .league-hero-stat-box {
+  background-color: rgba(15, 10, 42, 0.32) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.season-card-hero p,
+.light-mode .season-card-hero p,
+html[data-theme="light"] .season-card-hero p,
+.contest-hero-header h1,
+.contest-hero-header p,
+.light-mode .contest-hero-header h1,
+.light-mode .contest-hero-header p,
+html[data-theme="light"] .contest-hero-header h1,
+html[data-theme="light"] .contest-hero-header p {
+  color: #ffffff !important;
+}
+.season-card-hero p:first-child,
+.light-mode .season-card-hero p:first-child,
+.contest-hero-header p,
+.light-mode .contest-hero-header p {
+  color: #e9d5ff !important;
+}
+
+/* Contest Rules & Arena Dark Mode */
+.league-page .contest-rule-item {
+  color: #cbd5e1 !important;
+}
+.league-page .contest-rule-icon {
+  background-color: rgba(124, 58, 237, 0.2) !important;
+  color: #c4b5fd !important;
+}
+.league-page .contest-note,
+.league-page .contest-empty-text {
+  color: #94a3b8 !important;
+}
+.league-page .contest-topbar,
+.league-page .contest-editor-bar {
+  background-color: #111520 !important;
+  border-color: #1e2638 !important;
+}
+.league-page .contest-back-btn,
+.league-page .contest-outline-btn {
+  color: #cbd5e1 !important;
+  border-color: #29354d !important;
+  background-color: #161c2b !important;
+}
+.league-page .contest-back-btn:hover,
+.league-page .contest-outline-btn:hover {
+  background-color: #1e2638 !important;
+  color: #ffffff !important;
+}
+.league-page .contest-meta-text,
+.league-page .contest-problem-notes {
+  color: #94a3b8 !important;
+}
+.league-page .contest-problem-pane,
+.league-page .contest-results-pane {
+  background-color: #0e121b !important;
+  border-color: #1e2638 !important;
+  color: #e2e8f0 !important;
+}
+.league-page .contest-problem-title {
+  color: #f8fafc !important;
+}
+.league-page .contest-problem-body,
+.league-page .contest-sample-title,
+.league-page .contest-sample-code,
+.league-page .contest-result-io {
+  color: #cbd5e1 !important;
+}
+.league-page .contest-sample-box,
+.league-page .contest-summary-stat,
+.league-page .contest-result-item {
+  background-color: #141a27 !important;
+  border-color: #232b3e !important;
+}
+.league-page .contest-lang-select {
+  background-color: #161c2b !important;
+  border-color: #29354d !important;
+  color: #f1f5f9 !important;
 }
 
 /* Season switcher */
@@ -13779,7 +14085,23 @@ html[data-theme="light"] .league-page .league-section-title {
 }
 .light-mode .league-page .league-section-desc,
 html[data-theme="light"] .league-page .league-section-desc {
-  color: #64748b !important;
+  color: #475569 !important;
+}
+.light-mode .league-page .league-card-title,
+html[data-theme="light"] .league-page .league-card-title {
+  color: #0f172a !important;
+}
+.light-mode .league-page .league-card-subtitle,
+html[data-theme="light"] .league-page .league-card-subtitle {
+  color: #475569 !important;
+}
+.light-mode .league-page .league-section-action button,
+html[data-theme="light"] .league-page .league-section-action button {
+  color: #6d28d9 !important;
+}
+.light-mode .league-page .podium-rank-badge,
+html[data-theme="light"] .league-page .podium-rank-badge {
+  box-shadow: 0 0 0 2px #ffffff !important;
 }
 
 .light-mode .league-page .podium-banner,
@@ -13871,28 +14193,43 @@ html[data-theme="light"] .league-page .leaderboard-sort-btn.is-active {
   background-color: #ffffff !important;
   color: #6d28d9 !important;
 }
+.light-mode .league-page .leaderboard-count-badge,
+html[data-theme="light"] .league-page .leaderboard-count-badge {
+  background-color: #ede9fe !important;
+  color: #6d28d9 !important;
+}
+.light-mode .league-page .leaderboard-me-badge,
+html[data-theme="light"] .league-page .leaderboard-me-badge {
+  background-color: #6d28d9 !important;
+  color: #ffffff !important;
+}
 .light-mode .league-page .leaderboard-table th,
 html[data-theme="light"] .league-page .leaderboard-table th {
-  background-color: rgba(248, 250, 252, 0.6) !important;
-  border-bottom-color: #f1f5f9 !important;
-  color: #64748b !important;
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
 }
 .light-mode .league-page .leaderboard-table td,
 html[data-theme="light"] .league-page .leaderboard-table td {
-  border-bottom-color: #f8fafc !important;
-  color: #334155 !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  color: #1e293b !important;
 }
 .light-mode .league-page .leaderboard-table tr:hover td,
 html[data-theme="light"] .league-page .leaderboard-table tr:hover td {
-  background-color: rgba(248, 250, 252, 0.7) !important;
+  background-color: #f8fafc !important;
 }
 .light-mode .league-page .leaderboard-table tr.is-current-user td,
 html[data-theme="light"] .league-page .leaderboard-table tr.is-current-user td {
-  background-color: rgba(237, 233, 254, 0.7) !important;
+  background-color: #ede9fe !important;
+}
+.light-mode .league-page .leaderboard-table tr.is-current-user:hover td,
+html[data-theme="light"] .league-page .leaderboard-table tr.is-current-user:hover td {
+  background-color: #ddd6fe !important;
 }
 .light-mode .league-page .player-name,
 html[data-theme="light"] .league-page .player-name {
-  color: #1e293b !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
 }
 .light-mode .league-page .player-points,
 html[data-theme="light"] .league-page .player-points {
@@ -13900,24 +14237,105 @@ html[data-theme="light"] .league-page .player-points {
 }
 .light-mode .league-page .player-completed,
 html[data-theme="light"] .league-page .player-completed {
-  color: #334155 !important;
+  color: #1e293b !important;
 }
 .light-mode .league-page .player-total,
 html[data-theme="light"] .league-page .player-total {
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 .light-mode .league-page .player-submissions,
 html[data-theme="light"] .league-page .player-submissions {
-  color: #475569 !important;
+  color: #334155 !important;
 }
 .light-mode .league-page .player-handle,
 html[data-theme="light"] .league-page .player-handle {
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 .light-mode .league-page .rank-badge-default,
 html[data-theme="light"] .league-page .rank-badge-default {
   background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+.light-mode .league-page .contest-rule-item,
+html[data-theme="light"] .league-page .contest-rule-item {
+  color: #334155 !important;
+}
+.light-mode .league-page .contest-rule-icon,
+html[data-theme="light"] .league-page .contest-rule-icon {
+  background-color: #ede9fe !important;
+  color: #6d28d9 !important;
+}
+.light-mode .league-page .contest-note,
+.light-mode .league-page .contest-empty-text,
+html[data-theme="light"] .league-page .contest-note,
+html[data-theme="light"] .league-page .contest-empty-text {
   color: #64748b !important;
+}
+.light-mode .league-page .contest-topbar,
+.light-mode .league-page .contest-editor-bar,
+html[data-theme="light"] .league-page .contest-topbar,
+html[data-theme="light"] .league-page .contest-editor-bar {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+.light-mode .league-page .contest-back-btn,
+.light-mode .league-page .contest-outline-btn,
+html[data-theme="light"] .league-page .contest-back-btn,
+html[data-theme="light"] .league-page .contest-outline-btn {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #334155 !important;
+}
+.light-mode .league-page .contest-back-btn:hover,
+.light-mode .league-page .contest-outline-btn:hover,
+html[data-theme="light"] .league-page .contest-back-btn:hover,
+html[data-theme="light"] .league-page .contest-outline-btn:hover {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+.light-mode .league-page .contest-meta-text,
+.light-mode .league-page .contest-problem-notes,
+html[data-theme="light"] .league-page .contest-meta-text,
+html[data-theme="light"] .league-page .contest-problem-notes {
+  color: #64748b !important;
+}
+.light-mode .league-page .contest-problem-pane,
+.light-mode .league-page .contest-results-pane,
+html[data-theme="light"] .league-page .contest-problem-pane,
+html[data-theme="light"] .league-page .contest-results-pane {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #1e293b !important;
+}
+.light-mode .league-page .contest-problem-title,
+html[data-theme="light"] .league-page .contest-problem-title {
+  color: #0f172a !important;
+}
+.light-mode .league-page .contest-problem-body,
+.light-mode .league-page .contest-sample-title,
+.light-mode .league-page .contest-sample-code,
+.light-mode .league-page .contest-result-io,
+html[data-theme="light"] .league-page .contest-problem-body,
+html[data-theme="light"] .league-page .contest-sample-title,
+html[data-theme="light"] .league-page .contest-sample-code,
+html[data-theme="light"] .league-page .contest-result-io {
+  color: #334155 !important;
+}
+.light-mode .league-page .contest-sample-box,
+.light-mode .league-page .contest-summary-stat,
+.light-mode .league-page .contest-result-item,
+html[data-theme="light"] .league-page .contest-sample-box,
+html[data-theme="light"] .league-page .contest-summary-stat,
+html[data-theme="light"] .league-page .contest-result-item {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+.light-mode .league-page .contest-lang-select,
+html[data-theme="light"] .league-page .contest-lang-select {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #334155 !important;
 }
 .light-mode .league-page .pagination-info,
 html[data-theme="light"] .league-page .pagination-info {
@@ -14343,8 +14761,10 @@ html[data-theme="light"] .admin-league-tab-modal label {
 }
 
 .light-mode .admin-league-tab-modal [class*="border-[#232b3e]"],
-html[data-theme="light"] .admin-league-tab-modal [class*="border-[#232b3e]"] {
-  border-color: #e2e8f0 !important;
+.light-mode .admin-league-tab-modal [class*="border-[#2a354b]"],
+html[data-theme="light"] .admin-league-tab-modal [class*="border-[#232b3e]"],
+html[data-theme="light"] .admin-league-tab-modal [class*="border-[#2a354b]"] {
+  border-color: #cbd5e1 !important;
 }
 
 .light-mode .admin-league-tab-modal input,
@@ -14354,8 +14774,19 @@ html[data-theme="light"] .admin-league-tab-modal input,
 html[data-theme="light"] .admin-league-tab-modal select,
 html[data-theme="light"] .admin-league-tab-modal textarea {
   background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
   color: #0f172a !important;
+}
+
+.light-mode .admin-league-tab-modal .text-slate-400,
+html[data-theme="light"] .admin-league-tab-modal .text-slate-400 {
+  color: #475569 !important;
+}
+
+.light-mode .admin-league-tab-modal button.text-slate-400:hover,
+html[data-theme="light"] .admin-league-tab-modal button.text-slate-400:hover {
+  color: #0f172a !important;
+  background-color: #f1f5f9 !important;
 }
 
 
@@ -14517,6 +14948,57 @@ html[data-theme="light"] .admin-league-tab .bg-amber-500\/15 {
   background-color: #fef3c7 !important;
   color: #b45309 !important;
   border-color: #fde68a !important;
+}
+
+.light-mode .admin-league-tab .bg-amber-500\/10,
+html[data-theme="light"] .admin-league-tab .bg-amber-500\/10 {
+  background-color: #fffbeb !important;
+  border-color: #fcd34d !important;
+}
+
+.light-mode .admin-league-tab .text-amber-200\/80,
+html[data-theme="light"] .admin-league-tab .text-amber-200\/80 {
+  color: #b45309 !important;
+}
+
+.light-mode .admin-league-tab .bg-slate-800,
+html[data-theme="light"] .admin-league-tab .bg-slate-800,
+.light-mode .admin-league-tab .bg-slate-700,
+html[data-theme="light"] .admin-league-tab .bg-slate-700 {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+.light-mode .admin-league-tab .group:hover .group-hover\:text-white,
+html[data-theme="light"] .admin-league-tab .group:hover .group-hover\:text-white,
+.light-mode .admin-league-tab .hover\:text-white:hover,
+html[data-theme="light"] .admin-league-tab .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+
+.light-mode .admin-league-tab button.hover\:text-white:hover,
+html[data-theme="light"] .admin-league-tab button.hover\:text-white:hover {
+  background-color: #f1f5f9 !important;
+}
+
+.light-mode .admin-league-tab .divide-\[\#1f283b\] > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .admin-league-tab .divide-\[\#1f283b\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+.admin-empty-template-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #94a3b8;
+  font-size: 13px;
+}
+.light-mode .admin-empty-template-note,
+html[data-theme="light"] .admin-empty-template-note {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #cbd5e1 !important;
 }
 
 /* ── 5 Skill Level Difficulty Badges (User League Challenges) ── */

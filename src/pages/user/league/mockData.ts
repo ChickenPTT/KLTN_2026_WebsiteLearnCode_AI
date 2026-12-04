@@ -91,6 +91,8 @@ function buildPlayers(): Player[] {
     const points = Math.max(120, base - jitter);
     const completed = 62 - Math.round(seeded(i + 5) * 34) + (i < 3 ? 5 : 0);
     const submissions = completed + Math.round(seeded(i + 9) * 90) + 20;
+    // Trung bình 14–30 phút cho mỗi bài hoàn thành
+    const totalTimeMinutes = Math.round(Math.max(4, completed) * (14 + seeded(i + 17) * 16));
     return {
       id: `u-${i}`,
       name,
@@ -99,6 +101,7 @@ function buildPlayers(): Player[] {
       points,
       completed: Math.max(4, completed),
       submissions,
+      totalTimeMinutes,
       rankChange: rankChange(i),
       changeAmount: Math.round(seeded(i + 13) * 6) + 1,
       isCurrentUser: name === 'Đặng Gia Huy',

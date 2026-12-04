@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Header } from '@/layout/Header';
 import { Footer } from '@/layout/Footer';
 import type { AuthMode } from '@/types';
@@ -7,27 +7,21 @@ import {
   Clock,
   CheckCircle2,
   Trophy,
-  BookOpen,
-  Binary,
-  Database,
-  Cpu,
-  Code2,
-  BrainCircuit,
-  Globe,
 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { LoginModal } from '@/components/LoginModal';
 import {
-  ALL_FLASHCARD_SETS,
-  getFlashcardMatchCards,
-  type FlashcardMockSet,
-  type CardIcon,
-} from '@/data/flashcardMockData';
-import type { FlashcardItem } from '@/types';
+  quizApi,
+  flashcardApi,
+  ApiError,
+  type GridCell as BackendGridCell,
+  type RoundResponse as BackendRoundResponse,
+  type QuizResultResponse as BackendQuizResultResponse,
+} from '@/lib/api';
+import { parseDeckIds } from '@/lib/flashcardDeckIds';
 
 interface FlashcardMatchPageProps {
-  setId?: string;
-  customCards?: FlashcardItem[];
-  customTitle?: string;
-  isMultiSetMode?: boolean;
+  setId: string;
   onBack: () => void;
   onAuth?: (mode: AuthMode) => void;
   onGoLanding?: () => void;
@@ -43,57 +37,29 @@ interface FlashcardMatchPageProps {
   onLoggedOut?: () => void;
 }
 
-const ICON_MAP: Record<CardIcon, React.ElementType> = {
-  Binary,
-  Database,
-  Cpu,
-  Code2,
-  BrainCircuit,
-  Globe,
-};
-
 interface MatchTile {
   tileId: string;
-  termId: string;
+  termId: number;
   type: 'term' | 'definition';
   text: string;
 }
 
-// Hàm xáo trộn mảng Fisher-Yates
-function shuffleArray<T>(array: T[]): T[] {
-  const arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError && err.message ? err.message : fallback;
 }
 
-// Tạo 12 thẻ (6 thuật ngữ + 6 định nghĩa) cho 1 trang 6 từ
-function generateTilesForWords(words: FlashcardItem[], pagePrefix: string): MatchTile[] {
-  const tiles: MatchTile[] = [];
-  words.forEach((w, idx) => {
-    tiles.push({
-      tileId: `${pagePrefix}-term-${w.id || idx}`,
-      termId: w.id || `term-${idx}`,
-      type: 'term',
-      text: w.term,
-    });
-    tiles.push({
-      tileId: `${pagePrefix}-def-${w.id || idx}`,
-      termId: w.id || `term-${idx}`,
-      type: 'definition',
-      text: w.definition,
-    });
-  });
-  return shuffleArray(tiles);
+// Convert backend GridCell to MatchTile
+function backendCellToTile(cell: BackendGridCell): MatchTile {
+  return {
+    tileId: cell.cellId,
+    termId: cell.termId,
+    type: cell.cellType === 'TERM' ? 'term' : 'definition',
+    text: cell.displayText,
+  };
 }
 
 export function FlashcardMatchPage({
   setId,
-  customCards,
-  customTitle,
-  isMultiSetMode = false,
   onBack,
   onAuth,
   onGoLanding,
@@ -108,167 +74,251 @@ export function FlashcardMatchPage({
   onGoLeague,
   onLoggedOut,
 }: FlashcardMatchPageProps) {
-  const set: FlashcardMockSet | undefined = isMultiSetMode
-    ? undefined
-    : ALL_FLASHCARD_SETS.find((s) => s.id === setId);
+  const { user } = useAuth();
+  const isLoggedIn = !!user;
 
-  // Danh sách từ vựng: lấy từ customCards nếu là chế độ ôn luyện nhiều bộ,
-  // hoặc lấy 12 từ vựng chuẩn của bộ thẻ nếu là chế độ ghép thẻ 1 bộ cũ
-  const allWords = useMemo<FlashcardItem[]>(() => {
-    if (isMultiSetMode && customCards && customCards.length > 0) {
-      return customCards;
-    }
-    return getFlashcardMatchCards(set);
-  }, [isMultiSetMode, customCards, set]);
-
-  // Phân trang: mỗi trang 6 từ vựng (tương ứng 6 cặp = 12 thẻ)
-  const WORDS_PER_PAGE = 6;
-  const totalPages = Math.max(1, Math.ceil(allWords.length / WORDS_PER_PAGE));
-
-  const getWordsForPage = useCallback(
-    (pageNum: number): FlashcardItem[] => {
-      const start = (pageNum - 1) * WORDS_PER_PAGE;
-      return allWords.slice(start, start + WORDS_PER_PAGE);
-    },
-    [allWords]
+  // setId có thể là 1 id ("12") hoặc nhiều id ngăn bởi dấu phẩy ("12,15,20") cho ôn luyện tổng hợp
+  const deckIds = parseDeckIds(setId);
+  const deckKey = deckIds.join(',');
+  const isMulti = deckIds.length > 1;
+  const backendDeckId = deckIds[0] ?? 0;
+  const [deckTitle, setDeckTitle] = useState(
+    isMulti ? `Tổng hợp ${deckIds.length} bộ` : setId ? `Deck #${setId}` : 'Bộ từ vựng',
   );
 
-  // Trang hiện tại
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  // Lấy tên thật của bộ thẻ để hiển thị tiêu đề
+  useEffect(() => {
+    if (deckIds.length === 0) return;
+    let cancelled = false;
+    Promise.all(deckIds.map((id) => flashcardApi.getDeck(id).then((d) => d.name).catch(() => null)))
+      .then((names) => {
+        if (cancelled) return;
+        const valid = names.filter((n): n is string => !!n);
+        if (valid.length === 0) return;
+        setDeckTitle(isMulti ? `Tổng hợp ${deckIds.length} bộ (${valid.join(', ')})` : valid[0]);
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckKey]);
 
-  // Tiles cho từng trang: Record<number, MatchTile[]>
-  const [pageTiles, setPageTiles] = useState<Record<number, MatchTile[]>>({});
+  const startSession = () =>
+    isMulti ? quizApi.startQuiz('RANDOM', undefined, deckIds) : quizApi.startQuiz('BY_DECK', backendDeckId);
 
-  // Các cặp đã ghép thành công cho từng trang: Record<number, Set<string>>
-  const [pageMatched, setPageMatched] = useState<Record<number, Set<string>>>({});
+  // Quiz state from backend
+  const [round, setRound] = useState<BackendRoundResponse | null>(null);
+  const [sessionId, setSessionId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Thẻ đang được chọn lần 1
+  // Current tiles for display
+  const [tiles, setTiles] = useState<MatchTile[]>([]);
+  const [matchedTermIds, setMatchedTermIds] = useState<Set<number>>(new Set());
+
+  // Selected tile
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
-
-  // 2 thẻ ghép sai đang nháy đỏ
   const [wrongTileIds, setWrongTileIds] = useState<string[]>([]);
 
-  // Thống kê & Đồng hồ
-  const [seconds, setSeconds] = useState(0);
-  const [attempts, setAttempts] = useState(0);
-  const [isGameActive, setIsGameActive] = useState(true);
+  // Timer
+  const [timeRemaining, setTimeRemaining] = useState(0);
+  const [isGameActive, setIsGameActive] = useState(false);
 
-  // Khởi tạo thẻ cho tất cả các trang khi bắt đầu hoặc bấm chơi lại
-  const resetGame = useCallback(() => {
-    const newTiles: Record<number, MatchTile[]> = {};
-    const newMatched: Record<number, Set<string>> = {};
+  // Quiz result
+  const [quizResult, setQuizResult] = useState<BackendQuizResultResponse | null>(null);
 
-    for (let p = 1; p <= totalPages; p++) {
-      const pWords = getWordsForPage(p);
-      newTiles[p] = generateTilesForWords(pWords, `p${p}`);
-      newMatched[p] = new Set<string>();
-    }
-
-    setPageTiles(newTiles);
-    setPageMatched(newMatched);
-    setSelectedTileId(null);
-    setWrongTileIds([]);
-    setSeconds(0);
-    setAttempts(0);
-    setIsGameActive(true);
-    setCurrentPage(1);
-  }, [totalPages, getWordsForPage]);
-
+  // Start quiz on mount
   useEffect(() => {
-    resetGame();
-  }, [resetGame]);
+    if (!backendDeckId) {
+      setError('Không tìm thấy bộ flashcard.');
+      setLoading(false);
+      return;
+    }
+    if (!isLoggedIn) {
+      setError('Vui lòng đăng nhập để chơi trò chơi ghép thẻ.');
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    startSession()
+      .then(response => {
+        if (!cancelled) {
+          setRound(response);
+          setSessionId(response.sessionId);
+          setTiles(response.cells.map(backendCellToTile));
+          setTimeRemaining(response.timeRemaining);
+          setIsGameActive(true);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(errorMessage(err, 'Không thể bắt đầu quiz. Vui lòng thử lại.'));
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckKey]);
 
-  // Đồng hồ bấm giờ
+  // Timer countdown
   useEffect(() => {
     if (!isGameActive) return;
     const timer = setInterval(() => {
-      setSeconds((prev) => prev + 1);
+      setTimeRemaining(prev => {
+        if (prev <= 1) {
+          setIsGameActive(false);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(timer);
   }, [isGameActive]);
 
-  // Format mm:ss
+  // Update timer from backend response
+  useEffect(() => {
+    if (round) {
+      setTimeRemaining(round.timeRemaining);
+    }
+  }, [round]);
+
+  // Format time
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
     const s = secs % 60;
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  // Dữ liệu trang hiện tại
-  const currentWords = getWordsForPage(currentPage);
-  const currentTiles = pageTiles[currentPage] || [];
-  const currentMatched = pageMatched[currentPage] || new Set<string>();
-  const isCurrentPageDone = currentWords.length > 0 && currentMatched.size >= currentWords.length;
-
-  // Kiểm tra toàn bộ các trang đã hoàn thành chưa
-  const isAllDone = useMemo(() => {
-    if (totalPages === 0) return false;
-    for (let p = 1; p <= totalPages; p++) {
-      const words = getWordsForPage(p);
-      const matched = pageMatched[p];
-      if (!matched || matched.size < words.length) return false;
+  // Handle tile click
+  const handleTileClick = async (tile: MatchTile) => {
+    if (!isLoggedIn) {
+      onAuth?.('signup');
+      return;
     }
-    return true;
-  }, [totalPages, getWordsForPage, pageMatched]);
+    if (matchedTermIds.has(tile.termId) || wrongTileIds.length > 0 || !sessionId) return;
 
-  // Dừng đồng hồ khi hoàn thành toàn bộ tất cả các trang
-  useEffect(() => {
-    if (isAllDone && isGameActive) {
-      setIsGameActive(false);
-    }
-  }, [isAllDone, isGameActive]);
-
-  // Xử lý khi click vào 1 thẻ
-  const handleTileClick = (tile: MatchTile) => {
-    // Không cho click nếu thẻ đã ghép xong hoặc đang trong animation báo lỗi
-    if (currentMatched.has(tile.termId) || wrongTileIds.length > 0) return;
-
-    // Nếu bấm lại chính thẻ đang chọn -> Bỏ chọn
+    // Deselect if clicking same tile
     if (selectedTileId === tile.tileId) {
       setSelectedTileId(null);
       return;
     }
 
-    // Nếu chưa có thẻ nào được chọn -> Chọn thẻ này
+    // First selection
     if (!selectedTileId) {
       setSelectedTileId(tile.tileId);
       return;
     }
 
-    // Đã có thẻ thứ nhất -> Tìm thẻ thứ nhất
-    const firstTile = currentTiles.find((t) => t.tileId === selectedTileId);
+    // Second selection — submit pair to backend
+    const firstTile = tiles.find((t) => t.tileId === selectedTileId);
     if (!firstTile) {
       setSelectedTileId(tile.tileId);
       return;
     }
 
-    setAttempts((prev) => prev + 1);
+    try {
+      const result = await quizApi.submitPair(sessionId, selectedTileId, tile.tileId);
 
-    // Kiểm tra MATCH: Cùng termId nhưng khác loại (1 term + 1 definition)
-    if (firstTile.termId === tile.termId && firstTile.type !== tile.type) {
-      // Ghép đúng!
-      setPageMatched((prev) => {
-        const nextSet = new Set(prev[currentPage] || []);
-        nextSet.add(tile.termId);
-        return {
-          ...prev,
-          [currentPage]: nextSet,
-        };
-      });
-      setSelectedTileId(null);
-    } else {
-      // Ghép sai! Báo đỏ và rung trong 500ms
-      setWrongTileIds([firstTile.tileId, tile.tileId]);
-      setTimeout(() => {
-        setWrongTileIds([]);
+      if (result.correct) {
+        // Correct match
+        setMatchedTermIds(prev => new Set(prev).add(tile.termId));
         setSelectedTileId(null);
-      }, 500);
+
+        // Update progress from backend
+        if (round) {
+          setRound(prev => prev ? { ...prev, matchedPairs: result.matchedPairs, timeRemaining: result.timeRemaining } : null);
+        }
+      } else {
+        // Wrong match — show red flash
+        setWrongTileIds([firstTile.tileId, tile.tileId]);
+        setTimeout(() => {
+          setWrongTileIds([]);
+          setSelectedTileId(null);
+        }, 500);
+      }
+
+      // Kiểm tra hết round cho CẢ trường hợp sai: khi hết giờ backend trả correct=false + roundCompleted=true,
+      // nếu chỉ xét trong nhánh đúng thì người chơi bị kẹt ở round đã hết giờ.
+      if (result.roundCompleted) {
+        if (result.quizCompleted) {
+          // Quiz finished — fetch result
+          setIsGameActive(false);
+          const qr = await quizApi.getQuizResult(sessionId);
+          setQuizResult(qr);
+        } else {
+          // Move to next round
+          const nextRound = await quizApi.getNextRound(sessionId);
+          setRound(nextRound);
+          setTiles(nextRound.cells.map(backendCellToTile));
+          setMatchedTermIds(new Set());
+          setSelectedTileId(null);
+          setWrongTileIds([]);
+          setIsGameActive(true);
+        }
+      }
+    } catch (err) {
+      console.error('Lỗi khi gửi cặp:', err);
+      setSelectedTileId(null);
     }
   };
 
-  const displayTitle = isMultiSetMode
-    ? (customTitle || `Ôn luyện ngẫu nhiên (${allWords.length} từ)`)
-    : `Ghép thẻ: ${set?.title || 'Bộ từ vựng'}`;
+  // Restart quiz
+  const handleRestart = () => {
+    setQuizResult(null);
+    setMatchedTermIds(new Set());
+    setSelectedTileId(null);
+    setWrongTileIds([]);
+    setSessionId(null);
+    setRound(null);
+    setTiles([]);
+    if (backendDeckId) {
+      setLoading(true);
+      startSession()
+        .then(response => {
+          setRound(response);
+          setSessionId(response.sessionId);
+          setTiles(response.cells.map(backendCellToTile));
+          setTimeRemaining(response.timeRemaining);
+          setIsGameActive(true);
+          setLoading(false);
+        })
+        .catch((err) => {
+          setError(errorMessage(err, 'Không thể bắt đầu quiz.'));
+          setLoading(false);
+        });
+    }
+  };
+
+  const totalPairs = round?.totalPairs ?? 0;
+  const matchedCount = round?.matchedPairs ?? matchedTermIds.size;
+  const isAllDone = quizResult !== null;
+
+  if (loading) {
+    return (
+      <div className="page-shell">
+        <Header activeView="flashcards" />
+        <main style={{ padding: '40px', textAlign: 'center' }}>
+          <h2>Đang tải quiz...</h2>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="page-shell">
+        <Header activeView="flashcards" onGoLanding={onGoLanding} onGoAuth={onAuth} onGoTopics={onGoTopics} onGoFlashcards={onGoFlashcards} onGoFlashcardLibrary={onGoFlashcardLibrary} onGoProfile={onGoProfile} onGoProgress={onGoProgress} onGoHistory={onGoHistory} onGoAdmin={onGoAdmin} onGoSettings={onGoSettings} onGoLeague={onGoLeague} onLoggedOut={onLoggedOut} />
+        <main style={{ padding: '40px', textAlign: 'center' }}>
+          <h2>{error}</h2>
+          <button onClick={onBack} className="secondary-button" style={{ marginTop: '16px' }}>
+            Quay lại
+          </button>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="page-shell">
@@ -292,26 +342,28 @@ export function FlashcardMatchPage({
         {/* ── TOP CONTROLS BAR ── */}
         <div className="fc-match-topbar">
           <div className="fc-match-title-group">
-            <h1 className="fc-match-page-title">
-              {displayTitle}
-            </h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <h1 className="fc-match-page-title">
+                Ghép thẻ: {deckTitle}
+              </h1>
+            </div>
           </div>
 
           {/* Stats: Đồng hồ & Tiến độ & Nút Chơi lại */}
           <div className="fc-match-stats-group">
-            <div className="fc-match-timer-pill" title="Thời gian chơi">
+            <div className="fc-match-timer-pill" title="Thời gian còn lại">
               <Clock size={15} />
-              <span>{formatTime(seconds)}</span>
+              <span>{formatTime(timeRemaining)}</span>
             </div>
-            <div className="fc-match-progress-pill" title="Tiến độ trang hiện tại">
+            <div className="fc-match-progress-pill" title="Tiến độ">
               <CheckCircle2 size={15} />
-              <span>Trang {currentPage}/{totalPages}: {currentMatched.size}/{currentWords.length} cặp</span>
+              <span>Round {round?.roundNumber ?? '?'}/{round?.totalRounds ?? '?'}: {matchedCount}/{totalPairs} cặp</span>
             </div>
             <button
               type="button"
               className="fc-match-reset-btn"
-              onClick={resetGame}
-              title="Xáo trộn và chơi lại từ đầu"
+              onClick={handleRestart}
+              title="Chơi lại từ đầu"
             >
               <RotateCcw size={14} /> Chơi lại
             </button>
@@ -320,7 +372,7 @@ export function FlashcardMatchPage({
 
         {/* ── MAIN CONTENT AREA ── */}
         {isAllDone ? (
-          /* TRƯỜNG HỢP: HOÀN THÀNH TOÀN BỘ TẤT CẢ CÁC TRANG */
+          /* TRƯỜNG HỢP: HOÀN THÀNH QUIZ */
           <div className="fc-match-victory-box">
             <div
               style={{
@@ -338,10 +390,10 @@ export function FlashcardMatchPage({
               <Trophy size={36} />
             </div>
             <h2 className="fc-completion-title" style={{ fontSize: '28px', marginBottom: '8px' }}>
-              Xuất sắc! Bạn đã ghép thành công tất cả thẻ!
+              Xuất sắc! Bạn đã hoàn thành quiz!
             </h2>
             <p className="fc-completion-sub" style={{ fontSize: '15px', marginBottom: '24px' }}>
-              Bạn đã hoàn thành ghép cả {totalPages} trang ({allWords.length} từ vựng) trong thời gian <strong>{formatTime(seconds)}</strong> với <strong>{attempts}</strong> lượt ghép.
+              Điểm: <strong>{quizResult?.totalScore ?? 0}</strong> / <strong>{quizResult?.totalPairs ?? 0}</strong> cặp đúng trong <strong>{quizResult?.totalRounds ?? 0}</strong> round.
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <button
@@ -356,7 +408,7 @@ export function FlashcardMatchPage({
                   color: '#ffffff',
                   border: 'none',
                 }}
-                onClick={resetGame}
+                onClick={handleRestart}
               >
                 <RotateCcw size={16} /> Chơi lại lần nữa
               </button>
@@ -372,109 +424,15 @@ export function FlashcardMatchPage({
                 }}
                 onClick={onBack}
               >
-                {isMultiSetMode ? 'Quay lại Khám phá' : 'Quay lại bộ thẻ'}
-              </button>
-            </div>
-          </div>
-        ) : isCurrentPageDone ? (
-          /* TRƯỜNG HỢP: HOÀN THÀNH TRANG HIỆN TẠI (CHƯA XONG TOÀN BỘ CÁC TRANG) */
-          <div className="fc-match-victory-box">
-            <div
-              style={{
-                width: '60px',
-                height: '60px',
-                borderRadius: '50%',
-                background: 'rgba(59, 130, 246, 0.15)',
-                color: '#3b82f6',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '14px',
-              }}
-            >
-              <CheckCircle2 size={32} />
-            </div>
-            <h2 className="fc-completion-title" style={{ fontSize: '24px', marginBottom: '8px' }}>
-              Tuyệt vời! Đã hoàn thành {currentWords.length}/{currentWords.length} cặp của Trang {currentPage}!
-            </h2>
-            <p className="fc-completion-sub" style={{ fontSize: '14.5px', marginBottom: '20px' }}>
-              {currentPage < totalPages
-                ? `Hãy chuyển sang Trang ${currentPage + 1} để tiếp tục thử thách ${getWordsForPage(currentPage + 1).length} từ tiếp theo.`
-                : 'Bạn có thể chuyển về các trang trước để hoàn thành nếu còn từ chưa ghép.'}
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              {currentPage < totalPages ? (
-                <button
-                  type="button"
-                  className="fc-match-reset-btn"
-                  style={{
-                    padding: '10px 22px',
-                    borderRadius: '999px',
-                    background: '#3b82f6',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    border: 'none',
-                  }}
-                  onClick={() => {
-                    setCurrentPage((prev) => Math.min(totalPages, prev + 1));
-                    setSelectedTileId(null);
-                    setWrongTileIds([]);
-                  }}
-                >
-                  Sang Trang {currentPage + 1} tiếp tục →
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="fc-match-reset-btn"
-                  style={{
-                    padding: '10px 22px',
-                    borderRadius: '999px',
-                    background: '#3b82f6',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    border: 'none',
-                  }}
-                  onClick={() => {
-                    for (let p = 1; p <= totalPages; p++) {
-                      if ((pageMatched[p]?.size || 0) < getWordsForPage(p).length) {
-                        setCurrentPage(p);
-                        break;
-                      }
-                    }
-                    setSelectedTileId(null);
-                    setWrongTileIds([]);
-                  }}
-                >
-                  Chuyển đến trang còn từ chưa ghép
-                </button>
-              )}
-              <button
-                type="button"
-                className="fc-match-reset-btn"
-                style={{ padding: '10px 20px', borderRadius: '999px' }}
-                onClick={() => {
-                  setPageTiles((prev) => ({
-                    ...prev,
-                    [currentPage]: generateTilesForWords(currentWords, `p${currentPage}`),
-                  }));
-                  setPageMatched((prev) => ({
-                    ...prev,
-                    [currentPage]: new Set<string>(),
-                  }));
-                  setSelectedTileId(null);
-                  setWrongTileIds([]);
-                }}
-              >
-                <RotateCcw size={15} /> Chơi lại trang này
+                {isMulti ? 'Quay lại thư viện' : 'Quay lại bộ thẻ'}
               </button>
             </div>
           </div>
         ) : (
-          /* ── GRID THẺ GHÉP CỦA TRANG HIỆN TẠI (4 CỘT x 3 HÀNG) ── */
+          /* ── GRID THẺ ── */
           <div className="fc-match-grid">
-            {currentTiles.map((tile) => {
-              const isMatched = currentMatched.has(tile.termId);
+            {tiles.map((tile) => {
+              const isMatched = matchedTermIds.has(tile.termId);
               const isSelected = selectedTileId === tile.tileId;
               const isWrong = wrongTileIds.includes(tile.tileId);
 
@@ -498,6 +456,14 @@ export function FlashcardMatchPage({
       </main>
 
       <Footer />
+
+      {/* ── Modal yêu cầu đăng nhập ── */}
+      <LoginModal
+        isOpen={!isLoggedIn && !loading && !error}
+        actionLabel="Chơi trò chơi ghép thẻ"
+        onLogin={(mode) => onAuth?.(mode)}
+        onClose={() => onBack()}
+      />
     </div>
   );
 }

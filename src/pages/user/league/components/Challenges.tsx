@@ -6,7 +6,6 @@ import {
   Loader2,
   Clock,
   Target,
-  Zap,
   Filter,
 } from 'lucide-react';
 import type { Challenge, ChallengeFilter, ChallengeStatus, Difficulty } from '../types';
@@ -167,11 +166,7 @@ export function Challenges({ challenges, onSolveChallenge }: ChallengesProps) {
                     </span>
                   </div>
 
-                  <div className="challenge-card-footer mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-                    <span className="challenge-points inline-flex items-center gap-1.5 font-mono text-sm font-bold text-amber-600">
-                      <Zap className="h-4 w-4 fill-amber-100 text-amber-500" />+{c.points}
-                      <span className="challenge-points-label text-xs font-medium text-slate-400">điểm</span>
-                    </span>
+                  <div className="challenge-card-footer mt-4 flex items-center justify-end border-t border-slate-100 pt-4">
                     <button
                       disabled={done}
                       onClick={() => !done && onSolveChallenge?.(c)}

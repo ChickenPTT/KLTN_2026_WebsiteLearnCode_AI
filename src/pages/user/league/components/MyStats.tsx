@@ -1,85 +1,24 @@
-import {
-  Trophy,
-  Zap,
-  CheckCircle2,
-  Code2,
-  TrendingUp,
-  TrendingDown,
-  type LucideIcon,
-} from 'lucide-react';
-import type { Season } from '../types';
+import { Trophy, CheckCircle2, Clock, RotateCcw, LogIn, type LucideIcon } from 'lucide-react';
+import type { ContestSeason, MyStanding } from '@/lib/contestApi';
 import { Card } from './Primitives';
 import { formatNumber } from '../utils';
+import { formatClock } from '@/lib/contestApi';
 
 interface StatItem {
   icon: LucideIcon;
   label: string;
   value: string;
   sub: string;
-  trend?: { dir: 'up' | 'down'; value: string };
   iconClass: string;
 }
 
-const STATS: StatItem[] = [
-  {
-    icon: Trophy,
-    label: 'Hạng hiện tại',
-    value: '#7',
-    sub: 'Trong 12.480 người tham gia',
-    trend: { dir: 'up', value: 'Tăng 3 hạng' },
-    iconClass: 'bg-violet-100 text-violet-600',
-  },
-  {
-    icon: Zap,
-    label: 'Tổng điểm tích lũy',
-    value: '5.840',
-    sub: 'Cách Top 3 còn 1.180 điểm',
-    trend: { dir: 'up', value: '+320 tuần này' },
-    iconClass: 'bg-amber-100 text-amber-600',
-  },
-  {
-    icon: CheckCircle2,
-    label: 'Bài đã hoàn thành',
-    value: '32',
-    sub: 'Trên tổng 48 thử thách',
-    trend: { dir: 'up', value: '+5 tuần này' },
-    iconClass: 'bg-emerald-100 text-emerald-600',
-  },
-  {
-    icon: Code2,
-    label: 'Lượt nộp bài thành công',
-    value: '184',
-    sub: 'Tỉ lệ chấp nhận 78%',
-    trend: { dir: 'up', value: '+18 tuần này' },
-    iconClass: 'bg-blue-100 text-blue-600',
-  },
-];
-
-function StatCard({ stat, delay }: { stat: StatItem; delay: number }) {
+function StatCard({ stat }: { stat: StatItem }) {
   const Icon = stat.icon;
   return (
-    <Card
-      className={`stat-card animate-fade-in-up p-5 transition-shadow hover:shadow-md [animation-delay:${delay}ms]`}
-    >
-      <div className="flex items-start justify-between">
-        <span className={`grid h-11 w-11 place-items-center rounded-xl ${stat.iconClass}`}>
-          <Icon className="h-5 w-5" />
-        </span>
-        {stat.trend && (
-          <span
-            className={`inline-flex items-center gap-1 text-xs font-semibold ${
-              stat.trend.dir === 'up' ? 'text-emerald-600' : 'text-red-500'
-            }`}
-          >
-            {stat.trend.dir === 'up' ? (
-              <TrendingUp className="h-3.5 w-3.5" />
-            ) : (
-              <TrendingDown className="h-3.5 w-3.5" />
-            )}
-            {stat.trend.value}
-          </span>
-        )}
-      </div>
+    <Card className="stat-card animate-fade-in-up p-5 transition-shadow hover:shadow-md">
+      <span className={`grid h-11 w-11 place-items-center rounded-xl ${stat.iconClass}`}>
+        <Icon className="h-5 w-5" />
+      </span>
       <p className="stat-card-value mt-4 text-3xl font-bold tracking-tight text-slate-900">{stat.value}</p>
       <p className="stat-card-label mt-1 text-sm font-medium text-slate-700">{stat.label}</p>
       <p className="stat-card-sub mt-0.5 text-xs text-slate-400">{stat.sub}</p>
@@ -88,41 +27,71 @@ function StatCard({ stat, delay }: { stat: StatItem; delay: number }) {
 }
 
 interface MyStatsProps {
-  season: Season;
-  participated: boolean;
+  season: ContestSeason;
+  me: MyStanding | null;
+  isLoggedIn: boolean;
+  onLogin?: () => void;
 }
 
-export function MyStats({ season, participated }: MyStatsProps) {
-  if (!participated) {
+export function MyStats({ season, me, isLoggedIn, onLogin }: MyStatsProps) {
+  if (!isLoggedIn || !me) {
     return (
       <Card className="not-participated-card flex flex-col items-center justify-center px-6 py-12 text-center">
         <span className="not-participated-icon grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
           <Trophy className="h-7 w-7" />
         </span>
-        <h3 className="not-participated-title mt-4 text-lg font-bold text-slate-800">Bạn chưa tham gia mùa giải</h3>
+        <h3 className="not-participated-title mt-4 text-lg font-bold text-slate-800">Đăng nhập để thi đấu</h3>
         <p className="not-participated-desc mt-1.5 max-w-sm text-sm text-slate-500">
-          Tham gia ngay để bắt đầu tích lũy điểm, giải bài và leo lên bảng xếp hạng Code Warriors.
+          Đăng nhập để bắt đầu lượt thi và xem thứ hạng của bạn trong mùa giải.
         </p>
-        <button className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition-transform hover:scale-[1.02] active:scale-95">
-          <Zap className="h-4 w-4" /> Tham gia ngay
-        </button>
+        {onLogin && (
+          <button
+            onClick={onLogin}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition-transform hover:scale-[1.02] active:scale-95"
+          >
+            <LogIn className="h-4 w-4" /> Đăng nhập
+          </button>
+        )}
       </Card>
     );
   }
 
-  // Pull a couple values from the season to keep them in sync with banner.
-  const stats: StatItem[] = STATS.map((s) =>
-    s.label === 'Hạng hiện tại'
-      ? { ...s, value: `#${season.userRank}`, sub: `Trong ${formatNumber(season.participants)} người tham gia` }
-      : s.label === 'Tổng điểm tích lũy'
-        ? { ...s, value: formatNumber(season.userPoints) }
-        : s,
-  );
+  const best = me.best;
+  const stats: StatItem[] = [
+    {
+      icon: Trophy,
+      label: 'Hạng hiện tại',
+      value: me.rank ? `#${me.rank}` : '—',
+      sub: me.rank ? `Trong ${formatNumber(season.participants)} người tham gia` : 'Hoàn thành 1 lượt để có thứ hạng',
+      iconClass: 'bg-violet-100 text-violet-600',
+    },
+    {
+      icon: CheckCircle2,
+      label: 'Bài làm đúng',
+      value: best ? `${best.solvedCount}/${season.problemCount}` : '—',
+      sub: best ? `Lượt tốt nhất: lượt ${best.attemptNo}` : 'Chưa có lượt nào hoàn thành',
+      iconClass: 'bg-emerald-100 text-emerald-600',
+    },
+    {
+      icon: Clock,
+      label: 'Thời gian làm bài',
+      value: best ? formatClock(best.totalTimeSeconds) : '—',
+      sub: 'Tổng thời gian các bài làm đúng',
+      iconClass: 'bg-amber-100 text-amber-600',
+    },
+    {
+      icon: RotateCcw,
+      label: 'Lượt thi còn lại',
+      value: `${me.attemptsLeft}/${season.maxAttempts}`,
+      sub: `Đã dùng ${me.attemptsUsed} lượt`,
+      iconClass: 'bg-blue-100 text-blue-600',
+    },
+  ];
 
   return (
     <div className="grid gap-4 stagger sm:grid-cols-2 lg:grid-cols-4">
       {stats.map((stat) => (
-        <StatCard key={stat.label} stat={stat} delay={0} />
+        <StatCard key={stat.label} stat={stat} />
       ))}
     </div>
   );

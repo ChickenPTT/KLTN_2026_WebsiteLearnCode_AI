@@ -6,19 +6,18 @@ import {
   Clock,
   Play,
   ChevronRight,
-  Zap,
 } from 'lucide-react';
 import type { Season } from '../types';
-import { formatDateLong, formatNumber, getTimeRemaining } from '../utils';
+import { formatDateLong, formatDuration, formatNumber, getTimeRemaining } from '../utils';
 
 function CountdownUnit({ value, label }: { value: number; label: string }) {
   const v = value.toString().padStart(2, '0');
   return (
     <div className="flex flex-col items-center">
-      <div className="grid h-16 w-16 place-items-center rounded-2xl border border-white/20 bg-white/10 font-mono text-2xl font-bold text-white tabular-nums backdrop-blur-sm sm:h-[72px] sm:w-[72px] sm:text-3xl">
+      <div className="league-hero-countdown-box grid h-16 w-16 place-items-center rounded-2xl border border-white/25 bg-white/15 font-mono text-2xl font-bold text-white tabular-nums backdrop-blur-sm sm:h-[72px] sm:w-[72px] sm:text-3xl">
         {v}
       </div>
-      <span className="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-200/90 sm:text-xs">
+      <span className="league-hero-countdown-unit mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-100 sm:text-xs">
         {label}
       </span>
     </div>
@@ -54,9 +53,23 @@ function StatusPill({ status }: { status: Season['status'] }) {
 interface HeroBannerProps {
   season: Season;
   onSeasonChange?: (status: Season['status']) => void;
+  /** Tổng thời gian làm bài của học viên trong mùa (phút) */
+  userTimeMinutes?: number;
+  /** Nút chính khi mùa đang diễn ra (bắt đầu / tiếp tục lượt thi) */
+  primaryLabel?: string;
+  onPrimary?: () => void;
+  primaryDisabled?: boolean;
+
 }
 
-export function HeroBanner({ season, onSeasonChange }: HeroBannerProps) {
+export function HeroBanner({
+  season,
+  onSeasonChange,
+  userTimeMinutes,
+  primaryLabel = 'Tham gia thử thách',
+  onPrimary,
+  primaryDisabled,
+}: HeroBannerProps) {
   const [time, setTime] = useState(() =>
     getTimeRemaining(season.status === 'upcoming' ? season.startDate : season.endDate),
   );
@@ -76,7 +89,7 @@ export function HeroBanner({ season, onSeasonChange }: HeroBannerProps) {
       : 'Kết thúc sau';
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-violet-400/20 bg-gradient-to-br from-[#2a1a5e] via-[#3b1d8a] to-[#5b2a9e] shadow-2xl shadow-violet-900/30">
+    <section className="league-hero-banner relative overflow-hidden rounded-3xl border border-violet-400/25 bg-gradient-to-br from-[#2a1a5e] via-[#3b1d8a] to-[#5b2a9e] text-white shadow-2xl shadow-violet-900/30">
       {/* Decorative glows */}
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-indigo-500/30 blur-3xl" />
@@ -98,16 +111,16 @@ export function HeroBanner({ season, onSeasonChange }: HeroBannerProps) {
           <div className="animate-fade-in-up">
             <div className="flex flex-wrap items-center gap-3">
               <StatusPill status={season.status} />
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-200/80">
+              <span className="league-hero-meta inline-flex items-center gap-1.5 text-xs font-medium text-violet-100">
                 <Sparkles className="h-3.5 w-3.5" /> Mùa giải chính thức
               </span>
             </div>
 
-            <h1 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">
+            <h1 className="league-hero-title mt-5 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">
               <span className="shimmer-text">{season.name}</span>
             </h1>
 
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-violet-100/80 sm:text-base">
+            <p className="league-hero-desc mt-3 max-w-xl text-sm leading-relaxed text-violet-100 sm:text-base">
               {season.status === 'active'
                 ? 'Thi đấu với hàng ngàn sinh viên CNTT, giải bài mỗi ngày và leo lên đỉnh cao bảng xếp hạng mùa này.'
                 : season.status === 'upcoming'
@@ -115,35 +128,29 @@ export function HeroBanner({ season, onSeasonChange }: HeroBannerProps) {
                   : 'Mùa giải đã khép lại. Xem lại thành tích và chuẩn bị cho mùa giải tiếp theo.'}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-violet-100/90">
+            <div className="league-hero-meta mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-violet-100">
               <span className="inline-flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-violet-300" />
+                <Calendar className="h-4 w-4 text-violet-200" />
                 {formatDateLong(season.startDate)} — {formatDateLong(season.endDate)}
               </span>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-              <span className="inline-flex items-center gap-2 font-medium text-white">
-                <Users className="h-4 w-4 text-violet-300" />
+              <span className="league-hero-meta inline-flex items-center gap-2 font-medium text-white">
+                <Users className="h-4 w-4 text-violet-200" />
                 {formatNumber(season.participants)} người tham gia
               </span>
-              {season.status !== 'upcoming' && (
-                <span className="inline-flex items-center gap-2 font-medium text-white">
-                  <Zap className="h-4 w-4 text-amber-300" />
-                  Bạn đang có {formatNumber(season.userPoints)} điểm
-                </span>
-              )}
             </div>
 
             {/* Progress bar */}
             <div className="mt-6 max-w-md">
-              <div className="flex items-center justify-between text-xs font-medium text-violet-200/80">
+              <div className="league-hero-progress-label flex items-center justify-between text-xs font-semibold text-violet-100">
                 <span>Tiến độ mùa giải</span>
-                <span>{Math.round(season.progress * 100)}%</span>
+                <span className="font-bold text-white">{Math.round(season.progress * 100)}%</span>
               </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-violet-300 transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-violet-200 transition-all duration-700"
                   style={{ width: `${Math.max(4, season.progress * 100)}%` }}
                 />
               </div>
@@ -159,61 +166,73 @@ export function HeroBanner({ season, onSeasonChange }: HeroBannerProps) {
                   Mùa giải đã kết thúc
                 </button>
               ) : isUpcoming ? (
-                <button className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/30 transition-transform hover:scale-[1.02] active:scale-95">
+                <button
+                  onClick={onPrimary}
+                  disabled={primaryDisabled}
+                  className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/30 transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                >
                   <Sparkles className="h-4 w-4" />
-                  Đăng ký tham gia
+                  {primaryLabel}
                   <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
               ) : (
-                <button className="group inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-700 shadow-lg shadow-violet-900/20 transition-transform hover:scale-[1.02] active:scale-95">
+                <button
+                  onClick={onPrimary}
+                  disabled={primaryDisabled}
+                  className="group inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-700 shadow-lg shadow-violet-900/20 transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                >
                   <Play className="h-4 w-4 fill-current" />
-                  Tham gia thử thách
+                  {primaryLabel}
                   <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
               )}
 
-              <button
-                onClick={() => onSeasonChange?.('upcoming')}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-semibold text-white ring-1 ring-inset ring-white/25 backdrop-blur-sm transition-colors hover:bg-white/15"
-              >
-                Xem mùa sắp tới
-              </button>
+              {onSeasonChange && (
+                <button
+                  onClick={() => onSeasonChange('upcoming')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-semibold text-white ring-1 ring-inset ring-white/25 backdrop-blur-sm transition-colors hover:bg-white/15"
+                >
+                  Xem mùa sắp tới
+                </button>
+              )}
             </div>
           </div>
 
           {/* Right: countdown card */}
-          <div className="animate-fade-in-up rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-md [animation-delay:120ms] sm:p-7">
-            <div className="flex items-center gap-2 text-sm font-semibold text-violet-100">
+          <div className="league-hero-countdown-card animate-fade-in-up rounded-2xl border border-white/20 bg-slate-950/25 p-6 backdrop-blur-md [animation-delay:120ms] sm:p-7">
+            <div className="league-hero-countdown-title flex items-center gap-2 text-sm font-semibold text-violet-100">
               <Clock className="h-4 w-4 text-amber-300" />
               {countdownLabel}
             </div>
 
             {isCompleted ? (
               <div className="mt-6 grid place-items-center py-6 text-center">
-                <p className="text-4xl font-extrabold text-white">Mùa đã kết thúc</p>
-                <p className="mt-2 text-sm text-violet-200/80">Cảm ơn bạn đã tham gia!</p>
+                <p className="league-hero-stat-value text-4xl font-extrabold text-white">Mùa đã kết thúc</p>
+                <p className="league-hero-desc mt-2 text-sm text-violet-100">Cảm ơn bạn đã tham gia!</p>
               </div>
             ) : (
               <div className="mt-5 grid grid-cols-3 gap-3 sm:gap-4">
                 <CountdownUnit value={time.days} label="Ngày" />
                 <CountdownUnit value={time.hours} label="Giờ" />
                 <CountdownUnit value={time.minutes} label="Phút" />
-                <div className="col-span-3 mt-1 flex items-center justify-center gap-1.5 font-mono text-sm text-violet-200/80">
-                  <span className="tabular-nums">{time.seconds.toString().padStart(2, '0')}</span>
+                <div className="league-hero-countdown-unit col-span-3 mt-1 flex items-center justify-center gap-1.5 font-mono text-sm text-violet-100">
+                  <span className="tabular-nums font-bold text-white">{time.seconds.toString().padStart(2, '0')}</span>
                   <span>giây</span>
                 </div>
               </div>
             )}
 
             {season.status === 'active' && (
-              <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5">
-                <div className="rounded-xl bg-white/5 p-3.5">
-                  <p className="text-xs font-medium text-violet-200/70">Hạng của bạn</p>
-                  <p className="mt-1 text-2xl font-bold text-white">#{season.userRank}</p>
+              <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/15 pt-5">
+                <div className="league-hero-stat-box rounded-xl border border-white/15 bg-white/10 p-3.5">
+                  <p className="league-hero-stat-label text-xs font-medium text-violet-100">Hạng của bạn</p>
+                  <p className="league-hero-stat-value mt-1 text-2xl font-bold text-white">{season.userRank > 0 ? `#${season.userRank}` : '—'}</p>
                 </div>
-                <div className="rounded-xl bg-white/5 p-3.5">
-                  <p className="text-xs font-medium text-violet-200/70">Điểm tích lũy</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{formatNumber(season.userPoints)}</p>
+                <div className="league-hero-stat-box rounded-xl border border-white/15 bg-white/10 p-3.5">
+                  <p className="league-hero-stat-label text-xs font-medium text-violet-100">Thời gian làm bài</p>
+                  <p className="league-hero-stat-value mt-1 text-2xl font-bold text-white">
+                    {userTimeMinutes != null ? formatDuration(userTimeMinutes) : '—'}
+                  </p>
                 </div>
               </div>
             )}
