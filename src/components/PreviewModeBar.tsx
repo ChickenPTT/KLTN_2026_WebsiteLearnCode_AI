@@ -186,7 +186,7 @@ export function PreviewModeBar({
         right: '14px',
         bottom: '14px',
         zIndex: 9999,
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: 'var(--font-sans, Arial, Helvetica, sans-serif)',
       }}
     >
       {!expanded ? (

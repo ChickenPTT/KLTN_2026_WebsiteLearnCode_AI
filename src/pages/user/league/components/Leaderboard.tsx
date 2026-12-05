@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, Crown, Medal, Award, Users, Trophy, Clock } from 'lucide-react';
+import { Search, Crown, Medal, Award, Users, Trophy, Clock } from 'lucide-react';
 import type { LeaderboardRow } from '@/lib/contestApi';
 import { formatClock } from '@/lib/contestApi';
+import { Pagination } from '@/components/Pagination';
 import { Card } from './Primitives';
 import { Avatar, RankBadge } from './Avatar';
 import { formatNumber } from '../utils';
@@ -60,7 +61,7 @@ function Top3Podium({ rows, problemCount }: { rows: LeaderboardRow[]; problemCou
             <p className="podium-player-name mt-2.5 max-w-[140px] truncate text-center text-sm font-semibold text-slate-800">
               {p.name}
             </p>
-            <p className="podium-player-points inline-flex items-center gap-1.5 font-mono text-sm font-bold text-violet-600">
+            <p className="podium-player-points inline-flex items-center gap-1.5 font-mono text-sm font-bold text-blue-600">
               {p.solvedCount}/{problemCount} bài
               <span className="text-slate-300">·</span>
               <Clock className="h-3.5 w-3.5" />
@@ -83,7 +84,7 @@ function Top3Podium({ rows, problemCount }: { rows: LeaderboardRow[]; problemCou
                 ) : (
                   <Award className="h-6 w-6 text-orange-500" />
                 )}
-                <span className="podium-rank-label mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className="podium-rank-label mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Hạng {p.rank}
                 </span>
               </div>
@@ -98,15 +99,16 @@ function Top3Podium({ rows, problemCount }: { rows: LeaderboardRow[]; problemCou
 export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
   }, [rows, query]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div className="space-y-6">
@@ -121,7 +123,7 @@ export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
               Xếp theo số bài đúng, sau đó số lượt đã dùng (ít hơn) và tổng thời gian (nhanh hơn)
             </p>
           </div>
-          <div className="podium-banner bg-gradient-to-b from-violet-50/50 to-white px-6 pb-8 pt-6 sm:px-8">
+          <div className="podium-banner bg-gradient-to-b from-blue-50/50 to-white px-6 pb-8 pt-6 sm:px-8">
             <Top3Podium rows={rows} problemCount={problemCount} />
           </div>
         </Card>
@@ -130,9 +132,9 @@ export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
       <Card className="overflow-hidden">
         <div className="league-card-header flex flex-col gap-4 border-b border-slate-100 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-violet-600" />
+            <Users className="h-5 w-5 text-blue-600" />
             <h3 className="league-card-title text-base font-bold text-slate-900">Bảng xếp hạng đầy đủ</h3>
-            <span className="leaderboard-count-badge rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
+            <span className="leaderboard-count-badge rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
               {formatNumber(filtered.length)}
             </span>
           </div>
@@ -154,8 +156,7 @@ export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
         <div className="overflow-x-auto scrollbar-thin">
           <table className="leaderboard-table w-full min-w-[560px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th className="w-16 px-5 py-3 sm:px-6">Hạng</th>
+<tr className="border-b border-blue-400/15 bg-[#10213a] text-left text-xs font-semibold uppercase tracking-wide text-blue-200">                <th className="w-16 px-5 py-3 sm:px-6">Hạng</th>
                 <th className="px-3 py-3">Học viên</th>
                 <th className="px-3 py-3 text-center">Bài đúng</th>
                 <th className="px-3 py-3 text-center">Số lượt</th>
@@ -181,8 +182,8 @@ export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
                 pageRows.map((r) => (
                   <tr
                     key={r.userId}
-                    className={`group border-b border-slate-50 transition-colors last:border-0 ${
-                      r.me ? 'is-current-user bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-slate-50/70'
+                    className={`group border-b border-white/5 transition-colors last:border-0 ${
+                      r.me ? 'is-current-user bg-violet-500/20 hover:bg-violet-500/25' : 'hover:bg-white/5'
                     }`}
                   >
                     <td className="px-5 py-3.5 sm:px-6">
@@ -219,47 +220,21 @@ export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
             </tbody>
           </table>
         </div>
-
-        {filtered.length > PAGE_SIZE && (
-          <div className="league-card-header flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:px-6">
-            <p className="pagination-info text-xs text-slate-500">
-              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} trên{' '}
-              {filtered.length} học viên
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={safePage <= 1}
-                className="pagination-btn grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Trang trước"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  onClick={() => setPage(n)}
-                  className={`pagination-btn h-8 min-w-8 rounded-lg px-2 text-sm font-medium transition-colors ${
-                    n === safePage
-                      ? 'is-active bg-violet-600 text-white shadow-sm shadow-violet-500/30'
-                      : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {n}
-                </button>
-              ))}
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={safePage >= totalPages}
-                className="pagination-btn grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Trang sau"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </Card>
+
+      {filtered.length > 0 && (
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setPage(1);
+          }}
+        />
+      )}
     </div>
   );
 }

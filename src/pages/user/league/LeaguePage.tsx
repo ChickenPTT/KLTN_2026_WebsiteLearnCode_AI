@@ -197,7 +197,7 @@ export function LeaguePage({
         ) : loadError ? (
           <Card className="px-6 py-12 text-center">
             <p className="text-sm text-red-500">{loadError}</p>
-            <button onClick={load} className="mt-4 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white">
+            <button onClick={load} className="mt-4 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-semibold text-white">
               Thử lại
             </button>
           </Card>

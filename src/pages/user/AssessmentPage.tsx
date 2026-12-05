@@ -137,11 +137,11 @@ export function AssessmentPage({
 
         {/* Header Intro OUTSIDE the card */}
         <div className="assessment-header-hero" style={{ textAlign: 'center', marginBottom: '28px', width: '100%' }}>
-          <h1 style={{ fontSize: '26px', fontWeight: 700, color: '#e4e8f5', margin: '0 0 8px' }}>
+          <h1 className="page-title" style={{ justifyContent: 'center' }}>
             Đánh giá năng lực của bạn
           </h1>
-          <p style={{ color: '#8b92a6', fontSize: '14.5px', margin: '0 auto', maxWidth: '600px', lineHeight: 1.55 }}>
-            Chọn mức bạn <strong style={{ color: '#c2cdf0' }}>thực sự tự tin</strong> với từng chủ đề — hệ thống sẽ điều chỉnh độ khó bài tập cho phù hợp.
+          <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: '0 auto', maxWidth: '600px', lineHeight: 1.55 }}>
+            Chọn mức bạn <strong style={{ color: 'var(--text)' }}>thực sự tự tin</strong> với từng chủ đề — hệ thống sẽ điều chỉnh độ khó bài tập cho phù hợp.
           </p>
         </div>
 

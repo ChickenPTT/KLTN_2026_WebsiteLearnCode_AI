@@ -17,7 +17,7 @@ function CountdownUnit({ value, label }: { value: number; label: string }) {
       <div className="league-hero-countdown-box grid h-16 w-16 place-items-center rounded-2xl border border-white/25 bg-white/15 font-mono text-2xl font-bold text-white tabular-nums backdrop-blur-sm sm:h-[72px] sm:w-[72px] sm:text-3xl">
         {v}
       </div>
-      <span className="league-hero-countdown-unit mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-100 sm:text-xs">
+      <span className="league-hero-countdown-unit mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-100">
         {label}
       </span>
     </div>
@@ -89,7 +89,7 @@ export function HeroBanner({
       : 'Kết thúc sau';
 
   return (
-    <section className="league-hero-banner relative overflow-hidden rounded-3xl border border-violet-400/25 bg-gradient-to-br from-[#2a1a5e] via-[#3b1d8a] to-[#5b2a9e] text-white shadow-2xl shadow-violet-900/30">
+    <section className="league-hero-banner relative overflow-hidden rounded-2xl border border-blue-400/25 bg-gradient-to-br from-[#1e3a8a] via-[#2563eb] to-[#6d28d9] text-white shadow-xl shadow-blue-950/20">
       {/* Decorative glows */}
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-indigo-500/30 blur-3xl" />
@@ -179,7 +179,7 @@ export function HeroBanner({
                 <button
                   onClick={onPrimary}
                   disabled={primaryDisabled}
-                  className="group inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-700 shadow-lg shadow-violet-900/20 transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                  className="group inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 min-h-[40px] text-sm font-bold text-blue-700 shadow-lg shadow-blue-950/20 transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   {primaryLabel}

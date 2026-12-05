@@ -121,14 +121,7 @@ export function AccessDeniedPage({
           </div>
 
           {/* Title */}
-          <h1
-            style={{
-              fontSize: '26px',
-              fontWeight: 800,
-              color: 'var(--text-primary, #f1f5f9)',
-              margin: '0 0 10px',
-            }}
-          >
+          <h1 className="page-title" style={{ justifyContent: 'center', margin: '0 0 10px' }}>
             Quyền truy cập bị từ chối
           </h1>
 

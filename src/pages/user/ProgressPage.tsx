@@ -212,10 +212,10 @@ export function ProgressPage({
       <main className="progress-main">
         {/* ── Page Header ── */}
         <div className="page-header" style={{ marginBottom: '8px' }}>
-          <h1 className="page-title" style={{ fontSize: '26px' }}>
+          <h1 className="page-title">
             <Activity size={26} className="page-title-icon" /> Tiến độ học tập
           </h1>
-          <p className="page-sub" style={{ marginTop: '3px', fontSize: '13.5px' }}>
+          <p className="page-sub" style={{ marginTop: '3px' }}>
             Theo dõi thống kê học tập, chuỗi streak liên tục và tiến độ nâng cao kỹ năng theo từng chủ đề.
           </p>
         </div>

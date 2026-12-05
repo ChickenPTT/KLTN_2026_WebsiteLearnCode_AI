@@ -1,11 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
-  ArrowLeft,
   Moon,
   Sun,
   Monitor,
   Globe,
-  Sliders,
   Bell,
   Lock,
   CheckCircle2,
@@ -16,12 +14,11 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Sparkles,
 } from 'lucide-react';
 import { Header } from '@/layout/Header';
 import { SearchableSelect } from '@/components/SearchableSelect';
 import type { AuthMode } from '@/types';
-import { getSavedTheme, applyTheme, type ThemeOption } from '@/lib/theme';
+import { DEFAULT_THEME, getSavedTheme, applyTheme, type ThemeOption } from '@/lib/theme';
 import { ForgotPasswordModal } from '@/components/ForgotPasswordModal';
 import { useAuth } from '@/hooks/useAuth';
 import { authApi, errorMessage } from '@/lib/api';
@@ -113,13 +110,10 @@ export function SettingsPage({
   // Feedback banner
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Áp dụng Theme trực tiếp và đồng bộ toàn ứng dụng
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
   // Lưu tất cả cài đặt
   const handleSaveSettings = () => {
+    // Chỉ áp dụng theme sau khi người dùng nhấn Lưu.
+    applyTheme(theme);
     localStorage.setItem('app_theme', theme);
     localStorage.setItem('app_language', language);
     localStorage.setItem('app_editor_font', editorFontSize);
@@ -137,7 +131,7 @@ export function SettingsPage({
 
   // Reset về mặc định
   const handleResetDefaults = () => {
-    setTheme('dark');
+    setTheme(DEFAULT_THEME);
     setLanguage('vi');
     setEditorFontSize('14px');
     setEditorTabSize('2');
@@ -148,7 +142,20 @@ export function SettingsPage({
     setReminderTime('20:00');
     setIsPublicProfile(true);
 
-    setToastMsg('Đã khôi phục các cài đặt về mặc định ban đầu!');
+    // Nút Mặc định khôi phục và lưu ngay các giá trị mặc định.
+    applyTheme(DEFAULT_THEME);
+    localStorage.setItem('app_theme', DEFAULT_THEME);
+    localStorage.setItem('app_language', 'vi');
+    localStorage.setItem('app_editor_font', '14px');
+    localStorage.setItem('app_editor_tab', '2');
+    localStorage.setItem('app_auto_complete', 'true');
+    localStorage.setItem('app_auto_save', 'true');
+    localStorage.setItem('app_email_notif', 'true');
+    localStorage.setItem('app_streak_notif', 'true');
+    localStorage.setItem('app_reminder_time', '20:00');
+    localStorage.setItem('app_public_profile', 'true');
+
+    setToastMsg('Đã khôi phục và lưu các cài đặt mặc định!');
     setTimeout(() => setToastMsg(null), 3500);
   };
 
@@ -184,10 +191,32 @@ export function SettingsPage({
     }
   };
 
-  // Xóa bộ nhớ cache
+  // Chỉ xóa các khóa cache do ứng dụng chủ động đặt tên; không xóa session/token.
   const handleClearCache = () => {
-    sessionStorage.clear();
-    setToastMsg('Đã xóa dữ liệu bộ nhớ đệm ứng dụng!');
+    const cachePrefixes = ['app_cache_', 'mnemonic_cache_'];
+    let removedCount = 0;
+
+    const removePrefixedKeys = (storage: Storage) => {
+      const keys = Object.keys(storage);
+      keys.forEach((key) => {
+        if (cachePrefixes.some((prefix) => key.startsWith(prefix))) {
+          storage.removeItem(key);
+          removedCount += 1;
+        }
+      });
+    };
+
+    try {
+      removePrefixedKeys(sessionStorage);
+      removePrefixedKeys(localStorage);
+      setToastMsg(
+        removedCount > 0
+          ? `Đã xóa ${removedCount} mục cache tạm của ứng dụng.`
+          : 'Không tìm thấy dữ liệu cache tạm cần xóa.'
+      );
+    } catch {
+      setToastMsg('Không thể xóa cache tạm. Vui lòng thử lại.');
+    }
     setTimeout(() => setToastMsg(null), 3500);
   };
 
@@ -239,9 +268,9 @@ export function SettingsPage({
         {/* Tiêu đề */}
         <div style={{ marginBottom: '24px' }}>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="settings-header-row">
             <div>
-              <h1 className="admin-page-title" style={{ margin: 0, fontSize: '26px' }}>
+              <h1 className="admin-page-title" style={{ margin: 0 }}>
                 Cài Đặt Hệ Thống
               </h1>
               <p className="admin-page-sub" style={{ marginTop: '6px' }}>
@@ -249,7 +278,7 @@ export function SettingsPage({
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button
                 className="secondary-button"
                 onClick={handleResetDefaults}
@@ -270,7 +299,7 @@ export function SettingsPage({
         </div>
 
         {/* Layout Bố cục Cài đặt 2 Cột */}
-        <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: '24px', alignItems: 'start' }}>
+        <div className="settings-layout-grid">
           {/* Sidebar Menu Cài đặt */}
           <div
             className="admin-card-box"
@@ -322,7 +351,7 @@ export function SettingsPage({
                     Chọn giao diện hiển thị phù hợp với thị giác khi thực hành lập trình.
                   </p>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
+                  <div className="settings-theme-grid">
                     {/* Dark Theme Option */}
                     <div
                       onClick={() => setTheme('dark')}
@@ -429,7 +458,7 @@ export function SettingsPage({
                     Chọn ngôn ngữ ưu tiên cho giao diện người dùng và thuật ngữ bài tập.
                   </p>
 
-                  <div style={{ width: '280px' }}>
+                  <div style={{ width: '100%', maxWidth: '280px' }}>
                     <SearchableSelect
                       options={[
                         { label: '🇻🇳 Tiếng Việt (Việt Nam)', value: 'vi' },
@@ -457,7 +486,7 @@ export function SettingsPage({
                   </p>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                <div className="settings-two-col">
                   <div>
                     <label style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)', display: 'block', marginBottom: '8px' }}>
                       Kích thước font chữ (Font Size)
@@ -581,7 +610,7 @@ export function SettingsPage({
                 </div>
 
                 {streakNotif && (
-                  <div className="admin-card-box" style={{ padding: '14px 18px', width: '280px' }}>
+                  <div className="admin-card-box" style={{ padding: '14px 18px', width: '100%', maxWidth: '280px' }}>
                     <label className="auth-label" style={{ display: 'block', marginBottom: '6px' }}>
                       Thời gian nhắc nhở hàng ngày
                     </label>
@@ -648,6 +677,7 @@ export function SettingsPage({
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={currPassword}
+                      required
                       onChange={(e) => setCurrPassword(e.target.value)}
                       placeholder="••••••••"
                       className="admin-modal-input"
@@ -659,6 +689,7 @@ export function SettingsPage({
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={newPassword}
+                      required
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Từ 8 đến 32 ký tự"
                       className="admin-modal-input"
@@ -671,6 +702,7 @@ export function SettingsPage({
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={confirmPassword}
+                        required
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Nhập lại mật khẩu mới"
                         className="admin-modal-input"
@@ -758,7 +790,7 @@ export function SettingsPage({
                     Dọn dẹp bộ nhớ đệm (Clear App Cache)
                   </h4>
                   <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
-                    Xóa các bản nháp tạm thời và làm sạch bộ nhớ trình duyệt nếu ứng dụng chạy chậm.
+                    Chỉ xóa dữ liệu cache tạm do ứng dụng quản lý; không ảnh hưởng đến đăng nhập và cài đặt của bạn.
                   </p>
                   <button
                     type="button"
@@ -766,7 +798,7 @@ export function SettingsPage({
                     onClick={handleClearCache}
                     style={{ padding: '8px 16px', fontSize: '13px' }}
                   >
-                    <Trash2 size={14} /> Xóa Cache trình duyệt
+                    <Trash2 size={14} /> Xóa Cache tạm
                   </button>
                 </div>
               </div>

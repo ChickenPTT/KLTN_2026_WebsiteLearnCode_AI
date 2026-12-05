@@ -239,7 +239,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
       <div className="page-shell league-page min-h-screen">
         <main className="mx-auto max-w-2xl px-4 py-12">
           <Card className="overflow-hidden">
-            <div className="contest-hero-header bg-gradient-to-br from-[#2a1a5e] via-[#3b1d8a] to-[#5b2a9e] px-6 py-8 text-center text-white">
+            <div className="contest-hero-header bg-gradient-to-br from-[#1e3a8a] via-[#2563eb] to-[#6d28d9] px-6 py-8 text-center text-white">
               <Trophy className="mx-auto h-10 w-10 text-amber-300" />
               <p className="mt-3 text-sm text-violet-200">{attempt.seasonName} · Lượt {attempt.attemptNo}/{attempt.maxAttempts}</p>
               <h1 className="mt-1 text-2xl font-extrabold text-white">Lượt thi đã kết thúc</h1>
@@ -276,7 +276,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
             <div className="league-card-header border-t border-slate-100 px-6 py-5 text-center">
               <button
                 onClick={onBack}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white"
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 <ArrowLeft className="h-4 w-4" /> Về trang Đấu hạng
               </button>

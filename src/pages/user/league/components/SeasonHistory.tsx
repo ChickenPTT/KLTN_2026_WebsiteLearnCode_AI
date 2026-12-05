@@ -27,7 +27,7 @@ function SeasonCard({ season }: { season: Season }) {
             ? 'from-slate-700 to-slate-900'
             : isUpcoming
               ? 'from-blue-600 to-indigo-700'
-              : 'from-violet-600 to-indigo-700'
+              : 'from-blue-600 to-violet-700'
         }`}
       >
         <div className="absolute inset-0 opacity-20"
@@ -43,7 +43,7 @@ function SeasonCard({ season }: { season: Season }) {
               <Trophy className="h-5 w-5 text-white" />
             </span>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70">
+              <p className="text-xs font-semibold uppercase tracking-wide text-white/75">
                 Mùa giải
               </p>
               <p className="text-sm font-bold leading-tight text-white">{season.name}</p>
@@ -94,7 +94,7 @@ function SeasonCard({ season }: { season: Season }) {
             <Zap className="h-3.5 w-3.5 text-amber-500" />
             {formatNumber(season.participants)} người tham gia
           </span>
-          <button className="season-card-link group/btn inline-flex items-center gap-1 text-sm font-semibold text-violet-600 hover:text-violet-700">
+          <button className="season-card-link group/btn inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700">
             Xem chi tiết
             <ChevronRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" />
           </button>

@@ -20,17 +20,17 @@ export function SectionHeading({
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex items-start gap-3.5">
         {icon && (
-          <span className="league-section-icon mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600 ring-1 ring-violet-200">
+          <span className="league-section-icon mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-200">
             {icon}
           </span>
         )}
         <div>
           {eyebrow && (
-            <p className="league-section-eyebrow mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-violet-500">
+            <p className="league-section-eyebrow mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
               {eyebrow}
             </p>
           )}
-          <h2 className="league-section-title text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h2>
+          <h2 className="league-section-title text-xl font-bold tracking-tight text-slate-900">{title}</h2>
           {description && (
             <p className="league-section-desc mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-500">{description}</p>
           )}
@@ -85,7 +85,7 @@ export function MoreLink({ children = 'Xem tất cả' }: { children?: string })
   return (
     <a
       href="#"
-      className="more-link group inline-flex items-center gap-1 text-sm font-semibold text-violet-600 hover:text-violet-700"
+      className="more-link group inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700"
     >
       {children}
       <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

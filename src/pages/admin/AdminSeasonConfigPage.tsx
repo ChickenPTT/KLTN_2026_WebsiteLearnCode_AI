@@ -380,24 +380,24 @@ export function AdminSeasonConfigPage({
         </div>
       )}
 
-      {/* ── Banner: Cấu hình mùa giải (matching image) ──────────── */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-[#2a344d] bg-gradient-to-r from-violet-50/70 via-white to-purple-50/40 dark:from-[#151a28] dark:via-[#131724] dark:to-[#1c1936] p-6 shadow-xl">
+      {/* ── Banner: Cấu hình mùa giải ──────────── */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-[#2a344d] bg-gradient-to-r from-blue-50/80 via-white to-indigo-50/50 dark:from-[#131929] dark:via-[#111520] dark:to-[#181c30] p-6 shadow-md">
         {/* Decorative ambient graphics */}
-        <div className="absolute top-0 right-0 w-80 h-full pointer-events-none opacity-20 dark:opacity-30 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-violet-400 via-purple-600 to-transparent" />
-        <div className="absolute -top-10 -right-10 w-44 h-44 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-80 h-full pointer-events-none opacity-15 dark:opacity-25 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-400 via-indigo-500 to-transparent" />
+        <div className="absolute -top-10 -right-10 w-44 h-44 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           {/* Left: Trophy + Name + Dates */}
           <div className="flex items-center gap-5 min-w-0 flex-1">
             {/* Glowing Golden Trophy circle */}
-            <div className="flex-shrink-0 relative flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400/20 to-purple-500/20 border border-amber-400/30 shadow-lg">
+            <div className="flex-shrink-0 relative flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400/20 to-blue-500/20 border border-amber-400/30 shadow-lg">
               <div className="w-12 h-12 rounded-full bg-amber-400/20 blur-md absolute inset-0 m-auto" />
               <Trophy size={40} className="text-amber-400 drop-shadow-[0_2px_10px_rgba(251,191,36,0.5)]" />
             </div>
 
             <div className="space-y-3 flex-1 min-w-0">
               {/* Badge */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-700 dark:text-violet-300 text-[11px] font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-wider">
                 {isReadOnly ? 'Thông tin mùa giải' : 'Cấu hình mùa giải'}
               </div>
 
@@ -590,7 +590,7 @@ export function AdminSeasonConfigPage({
                     <FileText size={14} />
                     <span>Biến thể theo Bài Mẫu</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     Giữ nguyên bài toán gốc từ template, AI chỉ cập nhật & đổi mới dữ liệu Input/Output mẫu.
                   </p>
                 </div>
@@ -615,7 +615,7 @@ export function AdminSeasonConfigPage({
                     <RefreshCw size={14} />
                     <span>Tạo Đề Mới Hoàn Toàn</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     Dựa theo chủ đề Template, AI sáng tác bài toán, yêu cầu và thuật toán mới hoàn toàn.
                   </p>
                 </div>
@@ -804,7 +804,7 @@ export function AdminSeasonConfigPage({
               <FlaskConical size={14} />
               Khung Đề cần kiểm thử & chờ duyệt ({problems.filter((p) => !p.isVerified).length} bài)
             </span>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               Tổng số {filteredProblems.length} bài
             </span>
           </div>
@@ -831,7 +831,7 @@ export function AdminSeasonConfigPage({
                 <button
                   type="button"
                   onClick={handleGenerateExam}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-md shadow-violet-600/30 transition-all"
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md transition-all"
                 >
                   <Zap size={14} />
                   Tạo Đề Ngay
@@ -859,7 +859,7 @@ export function AdminSeasonConfigPage({
                         </h5>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                      <div className="flex items-center gap-2 flex-wrap text-xs">
                         <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-[#20293d] text-slate-700 dark:text-slate-300 font-semibold">
                           {prob.topic}
                         </span>

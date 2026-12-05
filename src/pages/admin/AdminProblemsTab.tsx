@@ -2,11 +2,9 @@ import { useState, useMemo } from 'react';
 import {
   Plus,
   Search,
-  Filter,
   Eye,
   Edit3,
   Trash2,
-  Globe,
   CheckCircle2,
   AlertTriangle,
   Sparkles,
@@ -27,8 +25,6 @@ import {
   X,
   Code2,
   Clock,
-  ChevronLeft,
-  ChevronRight,
   type LucideIcon,
 } from 'lucide-react';
 import { TOPICS, type PracticeProblem, type SkillLevel, LEVEL_COLORS, LEVEL_LABELS, LEVEL_OPTIONS } from '@/types';
@@ -512,7 +508,7 @@ export function AdminProblemsTab({
                   setTestingProblem(null);
                 }}
               >
-                <Check size={16} /> Xác nhận Đã kiểm thử & Setup Public
+                <Check size={16} /> Đã kiểm thử & Public bài này
               </button>
             </div>
           </div>
@@ -803,11 +799,11 @@ export function AdminProblemsTab({
       )}
 
       {/* ── HEADER ROW ── */}
-      <div className="admin-header-row">
+      <div className="admin-header-row" style={{ marginBottom: '20px' }}>
         <div>
-          <h1 className="admin-page-title">Quản lý Ngân hàng Bài tập & Trạng thái Công khai</h1>
+          <h1 className="admin-page-title">Quản lý Bài tập & Đề</h1>
           <p className="admin-page-sub">
-            Ngân hàng hiện có <strong>{problems.length}</strong> bài tập ({totalPendingCount} đề cần duyệt & {totalApprovedCount} đề đã duyệt).
+            Quản lý tổng quan các bài tập thực hành và đề thi.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -831,6 +827,41 @@ export function AdminProblemsTab({
           <button className="assessment-primary" onClick={() => setIsAddingModalOpen(true)}>
             <Plus size={16} /> Thêm bài mới
           </button>
+        </div>
+      </div>
+
+      {/* ── 3 KPI STAT CARDS ── */}
+      <div className="kpi-grid-3" style={{ marginBottom: '24px' }}>
+        <div className="kpi-card-compact">
+          <div className="kpi-title" style={{ marginBottom: '6px' }}>Tổng số bộ đề</div>
+          <div className="kpi-value" style={{ marginBottom: '4px' }}>{problems.length}</div>
+          <div className="kpi-sub">
+            Tổng số bộ đề trong hệ thống.
+          </div>
+        </div>
+
+        <div className="kpi-card-compact">
+          <div className="kpi-title" style={{ marginBottom: '6px' }}>
+            Tổng số câu hỏi
+          </div>
+          <div className="kpi-value" style={{ marginBottom: '4px' }}>
+            {totalPendingCount}
+          </div>
+          <div className="kpi-sub">
+            Đề thi đang chờ xét duyệt, chưa được public.
+          </div>
+        </div>
+
+        <div className="kpi-card-compact">
+          <div className="kpi-title" style={{ marginBottom: '6px' }}>
+            Bộ đề chưa public
+          </div>
+          <div className="kpi-value" style={{ marginBottom: '4px' }}>
+            {totalApprovedCount}
+          </div>
+          <div className="kpi-sub">
+            Đề thi đã được phê duyệt và public.
+          </div>
         </div>
       </div>
 
@@ -926,7 +957,6 @@ export function AdminProblemsTab({
                       <th>Tên bài tập</th>
                       <th>Kiểu bài / Chủ đề</th>
                       <th>Độ khó</th>
-                      <th>Tình trạng AI Test</th>
                       <th>Công khai</th>
                       <th style={{ textAlign: 'center', width: '120px' }}>Thao tác</th>
                     </tr>
@@ -984,26 +1014,7 @@ export function AdminProblemsTab({
                             </span>
                           </td>
 
-                          {/* 5. Tình trạng AI Test */}
-                          <td>
-                            <span
-                              className={`verify-status-badge ${isVerified ? 'verified' : 'pending'}`}
-                              onClick={() => handleToggleVerification(prob)}
-                              title={isVerified ? 'Bài đã được test thành công' : 'Bấm để mở Sandbox chạy test kiểm thử AI'}
-                            >
-                              {isVerified ? (
-                                <>
-                                  <CheckCircle2 size={13} /> Đã test AI
-                                </>
-                              ) : (
-                                <>
-                                  <FlaskConical size={13} /> Chờ kiểm thử
-                                </>
-                              )}
-                            </span>
-                          </td>
-
-                          {/* 6. Công khai Toggle Switch */}
+                          {/* 5. Công khai Toggle Switch */}
                           <td>
                             <div
                               className="toggle-switch-wrap"
@@ -1025,7 +1036,7 @@ export function AdminProblemsTab({
                             </div>
                           </td>
 
-                          {/* 7. Bộ thao tác (ICON ONLY) */}
+                          {/* 6. Bộ thao tác (ICON ONLY) */}
                           <td>
                             <div className="action-icon-group" style={{ justifyContent: 'center' }}>
                               {/* Icon Xem Chi Tiết */}

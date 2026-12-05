@@ -1,0 +1,73 @@
+/* =========================================================
+   Mnemonic Design Tokens — Light Mode Default & Dark Mode
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text: #0f172a;
+  --text-body: #334155;
+  --text-muted: #475569;
+
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --on-primary: #ffffff;
+  --primary-soft: #eff6ff;
+
+  --accent: #7c3aed;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --info: #2563eb;
+
+  --shadow-card: 0 4px 12px rgba(15, 23, 42, 0.06);
+
+  /* Legacy CSS variable aliases mapped directly to design tokens */
+  --bg-card: var(--surface);
+  --border-color: var(--border);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-muted);
+  --border-divider: var(--border);
+  --surface-inset: var(--surface-2);
+
+  /* Typography & shape tokens */
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #090b10;
+  --surface: #111520;
+  --surface-2: #161b29;
+  --surface-3: #1c2232;
+
+  --border: #252c3d;
+  --border-strong: #35405a;
+
+  --text: #e6e9f2;
+  --text-body: #cbd5e1;
+  --text-muted: #8b92a6;
+
+  --primary: #4b78f5;
+  --primary-hover: #5a84f7;
+  --on-primary: #ffffff;
+  --primary-soft: rgba(75, 120, 245, 0.12);
+
+  --accent: #8b5cf6;
+  --success: #78d39e;
+  --warning: #f5c95d;
+  --danger: #f08a8a;
+  --info: #60a5fa;
+
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.25);
+}

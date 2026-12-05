@@ -48,9 +48,10 @@ export function AdminUsersTab({
   });
 
   const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+  const safeUserPage = Math.min(userPage, totalUserPages);
   const paginatedUsers = filteredUsers.slice(
-    (userPage - 1) * pageSize,
-    userPage * pageSize,
+    (safeUserPage - 1) * pageSize,
+    safeUserPage * pageSize,
   );
 
   return (
@@ -278,7 +279,7 @@ export function AdminUsersTab({
 
         {/* ── thanh Phân trang Đồng bộ (Pagination) ── */}
         <Pagination
-          currentPage={userPage}
+          currentPage={safeUserPage}
           totalPages={totalUserPages}
           pageSize={pageSize}
           totalItems={filteredUsers.length}

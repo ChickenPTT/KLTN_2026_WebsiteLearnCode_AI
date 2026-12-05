@@ -65,7 +65,7 @@ export function AdminAuditLogsTab({ activityLogs, onBackToDashboard }: AdminAudi
             <Clock size={18} style={{ color: '#5e8dfa', marginRight: '8px' }} />
             <div>
               <strong style={{ fontSize: '16px' }}>{activityLogs.length}</strong>
-              <span style={{ fontSize: '11px', color: '#94a3b8' }}> Tổng nhật ký</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}> Tổng nhật ký</span>
             </div>
           </div>
         </div>
@@ -82,35 +82,50 @@ export function AdminAuditLogsTab({ activityLogs, onBackToDashboard }: AdminAudi
             <button
               type="button"
               className={`audit-filter-pill ${filterAction === 'ALL' ? 'active' : ''}`}
-              onClick={() => setFilterAction('ALL')}
+              onClick={() => {
+                setFilterAction('ALL');
+                setCurrentPage(1);
+              }}
             >
               Tất cả ({activityLogs.length})
             </button>
             <button
               type="button"
               className={`audit-filter-pill ${filterAction === 'CREATE' ? 'active' : ''}`}
-              onClick={() => setFilterAction('CREATE')}
+              onClick={() => {
+                setFilterAction('CREATE');
+                setCurrentPage(1);
+              }}
             >
               Thêm mới ({activityLogs.filter((l) => l.action === 'CREATE').length})
             </button>
             <button
               type="button"
               className={`audit-filter-pill ${filterAction === 'UPDATE' ? 'active' : ''}`}
-              onClick={() => setFilterAction('UPDATE')}
+              onClick={() => {
+                setFilterAction('UPDATE');
+                setCurrentPage(1);
+              }}
             >
               Cập nhật ({activityLogs.filter((l) => l.action === 'UPDATE').length})
             </button>
             <button
               type="button"
               className={`audit-filter-pill ${filterAction === 'DELETE' ? 'active' : ''}`}
-              onClick={() => setFilterAction('DELETE')}
+              onClick={() => {
+                setFilterAction('DELETE');
+                setCurrentPage(1);
+              }}
             >
               Xóa ({activityLogs.filter((l) => l.action === 'DELETE').length})
             </button>
             <button
               type="button"
               className={`audit-filter-pill ${filterAction === 'TOGGLE' ? 'active' : ''}`}
-              onClick={() => setFilterAction('TOGGLE')}
+              onClick={() => {
+                setFilterAction('TOGGLE');
+                setCurrentPage(1);
+              }}
             >
               Khóa / Đổi trạng thái ({activityLogs.filter((l) => l.action === 'TOGGLE').length})
             </button>
@@ -123,7 +138,10 @@ export function AdminAuditLogsTab({ activityLogs, onBackToDashboard }: AdminAudi
               type="text"
               placeholder="Tìm theo người thực hiện hoặc thao tác..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               style={{ fontSize: '13px', padding: '8px 12px 8px 36px' }}
             />
           </div>

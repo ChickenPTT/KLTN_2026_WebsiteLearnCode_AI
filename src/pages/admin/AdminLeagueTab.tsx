@@ -1,43 +1,25 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Trophy,
-  Award,
   Crown,
-  Medal,
   Calendar,
   Users,
-  Search,
   Plus,
   Edit3,
   Trash2,
   CheckCircle2,
   AlertTriangle,
-  ArrowUpDown,
-  Filter,
   Eye,
-  SlidersHorizontal,
-  Flame,
-  Zap,
-  TrendingUp,
-  TrendingDown,
   Clock,
   Sparkles,
   ChevronRight,
-  ChevronLeft,
-  History,
   X,
-  Play,
-  Check,
   BarChart2,
-  PieChart,
-  HelpCircle,
   Lightbulb,
-  MoreHorizontal,
-  ExternalLink,
   ChevronDown,
 } from 'lucide-react';
 import type { LeagueSubTab } from './admin.types';
-import type { Season, SeasonStatus, Player } from '@/pages/user/league/types';
+import type { Season, Player } from '@/pages/user/league/types';
 import { useAuth } from '@/hooks/useAuth';
 import { contestApi, formatClock, type LeaderboardRow } from '@/lib/contestApi';
 import {
@@ -283,6 +265,16 @@ export function AdminLeagueTab({
     }
   };
 
+  // Pagination for Seasons list (Screen 2)
+  const [seasonPage, setSeasonPage] = useState(1);
+  const [seasonPageSize, setSeasonPageSize] = useState(10);
+  const totalSeasonPages = Math.max(1, Math.ceil(seasons.length / seasonPageSize));
+  const safeSeasonPage = Math.min(seasonPage, totalSeasonPages);
+  const paginatedSeasons = useMemo(
+    () => seasons.slice((safeSeasonPage - 1) * seasonPageSize, safeSeasonPage * seasonPageSize),
+    [seasons, safeSeasonPage, seasonPageSize],
+  );
+
   // ─────────────────────────────────────────────────────────────
   // LEADERBOARD TAB FILTERS (Screen 4)
   // ─────────────────────────────────────────────────────────────
@@ -291,16 +283,32 @@ export function AdminLeagueTab({
     if (!selectedLeaderboardSeason && activeSeason) setSelectedLeaderboardSeason(activeSeason.id);
   }, [activeSeason, selectedLeaderboardSeason]);
   useEffect(() => {
+    setLeaderboardPage(1);
     loadLeaderboard(selectedLeaderboardSeason || undefined);
   }, [selectedLeaderboardSeason, loadLeaderboard]);
   const [leaderboardSearch, setLeaderboardSearch] = useState('');
   const [leaderboardPage, setLeaderboardPage] = useState(1);
+  const [leaderboardPageSize, setLeaderboardPageSize] = useState(10);
+  const totalLeaderboardPages = Math.max(1, Math.ceil(players.length / leaderboardPageSize));
+  const safeLeaderboardPage = Math.min(leaderboardPage, totalLeaderboardPages);
+  const paginatedPlayers = useMemo(
+    () => players.slice((safeLeaderboardPage - 1) * leaderboardPageSize, safeLeaderboardPage * leaderboardPageSize),
+    [players, safeLeaderboardPage, leaderboardPageSize],
+  );
 
   // ─────────────────────────────────────────────────────────────
   // SUMMARY TAB STATES (Screen 5)
   // ─────────────────────────────────────────────────────────────
   const [selectedSummarySeason, setSelectedSummarySeason] = useState<string>('');
   const [summaryPlayers, setSummaryPlayers] = useState<Player[]>([]);
+  const [summaryPage, setSummaryPage] = useState(1);
+  const [summaryPageSize, setSummaryPageSize] = useState(10);
+  const totalSummaryPages = Math.max(1, Math.ceil(summaryPlayers.length / summaryPageSize));
+  const safeSummaryPage = Math.min(summaryPage, totalSummaryPages);
+  const paginatedSummaryPlayers = useMemo(
+    () => summaryPlayers.slice((safeSummaryPage - 1) * summaryPageSize, safeSummaryPage * summaryPageSize),
+    [summaryPlayers, safeSummaryPage, summaryPageSize],
+  );
   useEffect(() => {
     if (!selectedSummarySeason && seasons.length > 0) {
       setSelectedSummarySeason((seasons.find((x) => x.status === 'completed') ?? seasons[0]).id);
@@ -308,6 +316,7 @@ export function AdminLeagueTab({
   }, [seasons, selectedSummarySeason]);
   useEffect(() => {
     if (!selectedSummarySeason) return;
+    setSummaryPage(1);
     contestApi
       .leaderboard(Number(selectedSummarySeason))
       .then((rows) => setSummaryPlayers(rows.map(rowToPlayer)))
@@ -351,19 +360,16 @@ export function AdminLeagueTab({
         <div className="space-y-6">
           {/* Header */}
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30">
-              <TrendingUp size={22} />
-            </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">Tổng quan</h1>
+              <h1 className="admin-page-title text-2xl font-bold tracking-tight text-white">Tổng quan mùa giải</h1>
               <p className="text-sm text-slate-400">Theo dõi tình hình hoạt động của mùa giải đang diễn ra</p>
             </div>
           </div>
 
-          {/* Middle Row: Active Season Purple Card (Left) + Participants Chart (Right) */}
+          {/* Middle Row: Active Season Hero Card (Left) + Season Stats (Right) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Active Season Card */}
-            <div className="admin-league-hero-card lg:col-span-5 rounded-2xl bg-gradient-to-br from-[#4c1d95] via-[#3b1d7d] to-[#1e144a] border border-violet-500/30 p-6 shadow-xl relative overflow-hidden flex flex-col justify-between">
+            <div className="admin-league-hero-card lg:col-span-5 rounded-2xl bg-gradient-to-br from-[#1e3a8a] via-[#2563eb] to-[#6d28d9] border border-blue-400/30 p-6 shadow-xl relative overflow-hidden flex flex-col justify-between">
               {/* Background ambient lighting */}
               <div className="absolute -top-12 -right-12 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
 
@@ -467,12 +473,12 @@ export function AdminLeagueTab({
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-white truncate">{p.name}</p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-xs text-slate-400">
                             {p.completed} bài đúng · {p.submissions} lượt · {formatClock((p.totalTimeMinutes ?? 0) * 60)}
                           </p>
                         </div>
                       </div>
-                      <span className="text-[10px] font-semibold text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">
+                      <span className="text-xs font-semibold text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
                         Hạng {p.rank}
                       </span>
                     </div>
@@ -574,9 +580,6 @@ export function AdminLeagueTab({
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30">
-                <Calendar size={22} />
-              </div>
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-white">Quản lý mùa giải</h1>
                 <p className="text-sm text-slate-400">Tạo, chỉnh sửa và quản lý các mùa giải</p>
@@ -585,7 +588,7 @@ export function AdminLeagueTab({
 
             <button
               onClick={openCreateSeasonModal}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-sm shadow-lg shadow-violet-600/30 transition-all hover:shadow-violet-600/50"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md transition-all"
             >
               <Plus size={16} />
               Tạo mùa giải mới
@@ -607,9 +610,11 @@ export function AdminLeagueTab({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1f283b]">
-                  {seasons.map((s, idx) => (
+                  {paginatedSeasons.map((s, idx) => (
                     <tr key={s.id} className="hover:bg-[#181f2e]/60 transition-colors">
-                      <td className="py-4 px-4 text-center text-slate-400 font-medium">{idx + 1}</td>
+                      <td className="py-4 px-4 text-center text-slate-400 font-medium">
+                        {(safeSeasonPage - 1) * seasonPageSize + idx + 1}
+                      </td>
                       <td className="py-4 px-4 font-bold text-white">{s.name}</td>
                       <td className="py-4 px-4 text-slate-300">
                         {formatDateDisplay(s.startDate)} - {formatDateDisplay(s.endDate)}
@@ -662,28 +667,19 @@ export function AdminLeagueTab({
                 </tbody>
               </table>
             </div>
-
-            {/* Pagination footer */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#232b3e] bg-[#141a27]">
-              <div className="text-xs text-slate-400">
-                Hiển thị <span className="text-white font-semibold">1 - {seasons.length}</span> trên <span className="text-white font-semibold">{seasons.length}</span> mùa giải
-              </div>
-              <div className="flex items-center gap-1">
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  <ChevronLeft size={14} />
-                </button>
-                <button className="w-8 h-8 rounded-lg bg-violet-600 text-white font-bold text-xs flex items-center justify-center shadow-md">
-                  1
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  2
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-[#232b3e] text-slate-400 hover:text-white flex items-center justify-center text-xs">
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
           </div>
+
+          <Pagination
+            currentPage={safeSeasonPage}
+            totalPages={totalSeasonPages}
+            pageSize={seasonPageSize}
+            totalItems={seasons.length}
+            onPageChange={setSeasonPage}
+            onPageSizeChange={(newSize) => {
+              setSeasonPageSize(newSize);
+              setSeasonPage(1);
+            }}
+          />
 
           {/* Bottom Tip Banner matching Screen 2 */}
           <div className="admin-league-tip-banner rounded-2xl border border-violet-500/20 bg-gradient-to-r from-violet-950/40 via-[#1e1a38] to-[#121622] p-5 shadow-lg flex items-center justify-between flex-wrap gap-4">
@@ -715,9 +711,6 @@ export function AdminLeagueTab({
         <div className="space-y-6">
           {/* Header */}
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30">
-              <Trophy size={22} />
-            </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-white">Quản lý bảng xếp hạng</h1>
               <p className="text-sm text-slate-400">Theo dõi và quản lý bảng xếp hạng của các mùa giải</p>
@@ -754,13 +747,13 @@ export function AdminLeagueTab({
                 <p>1. Số bài làm đúng (nhiều hơn)</p>
                 <p>2. Số lượt đã dùng (ít hơn)</p>
                 <p>3. Tổng thời gian làm bài (ít hơn)</p>
-                <p className="pt-1">Mỗi thí sinh lấy lượt thi tốt nhất.</p>
+                <p className="pt-1"><b><i>Lưu ý: </i></b> Mỗi thí sinh chỉ lấy lượt thi tốt nhất.</p>
               </div>
             </div>
 
             {/* Right Main Table */}
-            <div className="lg:col-span-8 rounded-2xl border border-[#232b3e] bg-[#121622] overflow-hidden shadow-xl flex flex-col justify-between">
-              <div>
+            <div className="lg:col-span-8">
+              <div className="rounded-2xl border border-[#232b3e] bg-[#121622] overflow-hidden shadow-xl">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
@@ -780,7 +773,7 @@ export function AdminLeagueTab({
                           </td>
                         </tr>
                       )}
-                      {players.map((p) => (
+                      {paginatedPlayers.map((p) => (
                         <tr key={p.id} className="hover:bg-[#181f2e]/60 transition-colors">
                           <td className="py-4 px-4 text-center">
                             <span
@@ -815,9 +808,17 @@ export function AdminLeagueTab({
                 </div>
               </div>
 
-              <div className="px-5 py-3.5 border-t border-[#232b3e] bg-[#141a27] text-xs text-slate-400">
-                {players.length} thí sinh
-              </div>
+              <Pagination
+                currentPage={safeLeaderboardPage}
+                totalPages={totalLeaderboardPages}
+                pageSize={leaderboardPageSize}
+                totalItems={players.length}
+                onPageChange={setLeaderboardPage}
+                onPageSizeChange={(newSize) => {
+                  setLeaderboardPageSize(newSize);
+                  setLeaderboardPage(1);
+                }}
+              />
             </div>
           </div>
         </div>
@@ -831,9 +832,6 @@ export function AdminLeagueTab({
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30">
-                <BarChart2 size={22} />
-              </div>
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-white">Tổng kết mùa giải</h1>
                 <p className="text-sm text-slate-400">Thống kê và xem kết quả các mùa giải đã kết thúc</p>
@@ -912,7 +910,7 @@ export function AdminLeagueTab({
                           <td colSpan={5} className="py-10 text-center text-slate-400">Mùa giải này chưa có kết quả.</td>
                         </tr>
                       )}
-                      {summaryPlayers.map((p) => (
+                      {paginatedSummaryPlayers.map((p) => (
                         <tr key={p.id}>
                           <td className="py-3 px-4 text-center font-bold text-slate-300">{p.rank}</td>
                           <td className="py-3 px-4 font-semibold text-white">{p.name}</td>
@@ -926,6 +924,18 @@ export function AdminLeagueTab({
                     </tbody>
                   </table>
                 </div>
+
+                <Pagination
+                  currentPage={safeSummaryPage}
+                  totalPages={totalSummaryPages}
+                  pageSize={summaryPageSize}
+                  totalItems={summaryPlayers.length}
+                  onPageChange={setSummaryPage}
+                  onPageSizeChange={(newSize) => {
+                    setSummaryPageSize(newSize);
+                    setSummaryPage(1);
+                  }}
+                />
               </div>
             );
           })()}
@@ -1027,19 +1037,19 @@ export function AdminLeagueTab({
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400">Trạng thái mùa giải (sắp diễn ra / đang diễn ra / đã kết thúc) được tính tự động theo ngày.</p>
+              <p className="text-xs text-slate-400">Trạng thái mùa giải (sắp diễn ra / đang diễn ra / đã kết thúc) được tính tự động theo ngày.</p>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-[#232b3e]">
                 <button
                   type="button"
                   onClick={() => setShowSeasonModal(false)}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-400 hover:text-white"
+                  className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold shadow-lg shadow-violet-600/30"
+                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md"
                 >
                   Lưu mùa giải
                 </button>
