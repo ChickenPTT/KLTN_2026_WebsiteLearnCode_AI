@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import {
-  ShieldCheck,
   LayoutDashboard,
   Users,
   Code2,
@@ -13,8 +12,6 @@ import {
   BookOpen,
   Trophy,
   Calendar,
-  Gift,
-  Award,
   BarChart3,
   TrendingUp,
 } from 'lucide-react';
@@ -135,15 +132,21 @@ export function AdminSidebarNav({
         {/* ── QUẢN LÝ ĐẤU HẠNG (ACCORDION PARENT MENU) ── */}
         <div className="admin-nav-group">
           <button
+            type="button"
             className={`admin-nav-item ${activeTab === 'league' ? 'is-active' : ''}`}
             onClick={handleLeagueParentClick}
             title={isCollapsed ? 'Quản lý đấu hạng' : undefined}
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Trophy size={18} className="text-violet-400" />
+              <Trophy size={18} />
               {!isCollapsed && <span>Quản lý đấu hạng</span>}
             </div>
+
             {!isCollapsed && (
               <ChevronDown
                 size={16}

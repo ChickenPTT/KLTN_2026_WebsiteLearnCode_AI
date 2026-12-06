@@ -209,10 +209,10 @@ export function HistoryPage({
       <main className="history-main">
         {/* ── Title & Intro ── */}
         <div className="history-header">
-          <h1 className="history-title" style={{ fontSize: '26px' }}>
+          <h1 className="history-title">
             <BookOpen size={26} className="history-title-icon" /> Lịch sử nộp bài
           </h1>
-          <p className="history-sub" style={{ marginTop: '2px', fontSize: '13.5px' }}>
+          <p className="history-sub" style={{ marginTop: '2px' }}>
             Xem lại tất cả các lần nộp bài, thời gian thực thi, kết quả test case và code đã viết.
           </p>
         </div>

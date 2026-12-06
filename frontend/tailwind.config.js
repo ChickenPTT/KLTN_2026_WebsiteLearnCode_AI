@@ -6,7 +6,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Arial', "'Times New Roman'", 'sans-serif'],
+        sans: ['Arial', 'Helvetica', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'Consolas', 'monospace'],
       },
     },
   },

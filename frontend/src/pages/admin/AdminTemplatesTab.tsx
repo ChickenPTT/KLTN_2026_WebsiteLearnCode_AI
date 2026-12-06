@@ -395,7 +395,10 @@ export function AdminTemplatesTab({
                 type="text"
                 placeholder={`Tìm bài mẫu trong chủ đề ${selectedTopic}...`}
                 value={searchKey}
-                onChange={(e) => setSearchKey(e.target.value)}
+                onChange={(e) => {
+                  setSearchKey(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
 
@@ -409,7 +412,10 @@ export function AdminTemplatesTab({
                 { label: `${LEVEL_LABELS.expert} (Mức 5)`, value: 'expert' },
               ]}
               value={levelFilter}
-              onChange={(val) => setLevelFilter(val)}
+              onChange={(val) => {
+                setLevelFilter(val);
+                setCurrentPage(1);
+              }}
               icon={<Filter size={15} />}
               showSearch={false}
             />
@@ -441,7 +447,7 @@ export function AdminTemplatesTab({
 
                   {/* Random Constraints pill */}
                   {(tpl.minLength !== undefined || tpl.maxLength !== undefined || tpl.minValue !== undefined || tpl.maxValue !== undefined) && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px', fontSize: '11px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px', fontSize: '12px' }}>
                       {(tpl.minLength !== undefined || tpl.maxLength !== undefined) && (
                         <span style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', padding: '2px 8px', borderRadius: '4px', fontWeight: 500 }}>
                           Kích thước: {tpl.minLength ?? 0} → {tpl.maxLength ?? '∞'}

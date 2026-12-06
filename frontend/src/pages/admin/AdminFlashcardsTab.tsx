@@ -195,10 +195,11 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
 
   // Pagination
   const totalPages = Math.ceil(filteredSets.length / pageSize) || 1;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
   const pagedSets = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (safeCurrentPage - 1) * pageSize;
     return filteredSets.slice(start, start + pageSize);
-  }, [filteredSets, currentPage, pageSize]);
+  }, [filteredSets, safeCurrentPage, pageSize]);
 
   // Handlers for Add/Edit
   const handleOpenCreateModal = () => {
@@ -505,7 +506,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
             {pagedSets.length > 0 ? (
               pagedSets.map((set, idx) => {
                 const IconComp = ICON_MAP[set.iconName] || Code2;
-                const actualIndex = (currentPage - 1) * pageSize + idx + 1;
+                const actualIndex = (safeCurrentPage - 1) * pageSize + idx + 1;
 
                 return (
                   <tr key={set.id}>
@@ -639,7 +640,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
 
         {/* ── PAGINATION BAR ── */}
         <Pagination
-          currentPage={currentPage}
+          currentPage={safeCurrentPage}
           totalPages={totalPages}
           pageSize={pageSize}
           totalItems={filteredSets.length}
@@ -810,7 +811,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
                           ? (user?.name || 'Sinh viên Demo')
                           : (editingSet?.authorName || user?.name || 'Sinh viên Demo')}
                       </span>
-                      <span style={{ fontSize: '11px', color: '#64748b', marginLeft: 'auto' }}>Không thể sửa</span>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginLeft: 'auto' }}>Không thể sửa</span>
                     </div>
                   </div>
 

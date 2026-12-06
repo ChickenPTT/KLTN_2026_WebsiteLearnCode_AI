@@ -184,12 +184,12 @@ export function TopicsPage({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
             <SearchableSelect
               options={[
-                { label: '🎲 Ngẫu nhiên tất cả', value: 'all' },
-                { label: '⚪ Mới bắt đầu', value: 'beginner' },
-                { label: '🟢 Cơ bản', value: 'basic' },
-                { label: '🔵 Trung bình', value: 'intermediate' },
-                { label: '🟡 Khá', value: 'advanced' },
-                { label: '🟣 Nâng cao', value: 'expert' },
+                { label: 'Ngẫu nhiên tất cả', value: 'all' },
+                { label: 'Mới bắt đầu', value: 'beginner' },
+                { label: 'Cơ bản', value: 'basic' },
+                { label: 'Trung bình', value: 'intermediate' },
+                { label: 'Khá', value: 'advanced' },
+                { label: 'Nâng cao', value: 'expert' },
               ]}
               value={randomDiff}
               onChange={(val) => setRandomDiff(val)}

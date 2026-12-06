@@ -121,14 +121,7 @@ export function AccessDeniedPage({
           </div>
 
           {/* Title */}
-          <h1
-            style={{
-              fontSize: '26px',
-              fontWeight: 800,
-              color: 'var(--text-primary, #f1f5f9)',
-              margin: '0 0 10px',
-            }}
-          >
+          <h1 className="page-title" style={{ justifyContent: 'center', margin: '0 0 10px' }}>
             Quyền truy cập bị từ chối
           </h1>
 
@@ -149,8 +142,8 @@ export function AccessDeniedPage({
           {user && (
             <div
               style={{
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'var(--surface-inset)',
+                border: '1px solid var(--border-divider)',
                 borderRadius: '12px',
                 padding: '14px 16px',
                 marginBottom: '28px',
@@ -159,15 +152,15 @@ export function AccessDeniedPage({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <span style={{ color: '#94a3b8' }}>Tài khoản đang đăng nhập:</span>
-                <strong style={{ color: '#f1f5f9' }}>{user.name}</strong>
+                <span style={{ color: 'var(--text-secondary)' }}>Tài khoản đang đăng nhập:</span>
+                <strong style={{ color: 'var(--text-primary)' }}>{user.name}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <span style={{ color: '#94a3b8' }}>Email:</span>
-                <span style={{ color: '#cbd5e1' }}>{user.email}</span>
+                <span style={{ color: 'var(--text-secondary)' }}>Email:</span>
+                <span style={{ color: 'var(--text-body)' }}>{user.email}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#94a3b8' }}>Vai trò hiện tại:</span>
+                <span style={{ color: 'var(--text-secondary)' }}>Vai trò hiện tại:</span>
                 <span style={{ color: '#f59e0b', fontWeight: 600 }}>{roleLabel}</span>
               </div>
             </div>

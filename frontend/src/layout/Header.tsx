@@ -210,7 +210,7 @@ export function Header({
                     className="nav-mobile-sub-item"
                     onClick={() => { onGoFlashcardLibrary?.(); setMenuOpen(false); setMobileFlashcardExpanded(false); }}
                   >
-                    <Library size={15} /> Thư viện của bạn (Đã học xong)
+                    <Library size={15} /> Thư viện của bạn
                   </button>
                 </div>
               )}
