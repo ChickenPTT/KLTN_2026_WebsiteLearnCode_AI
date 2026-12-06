@@ -1,7 +1,7 @@
 export type ThemeOption = 'dark' | 'light' | 'system';
 
 export const THEME_KEY = 'app_theme';
-export const DEFAULT_THEME: ThemeOption = 'dark';
+export const DEFAULT_THEME: ThemeOption = 'light';
 
 /**
  * Returns the currently saved theme option from localStorage, or the default.
@@ -63,6 +63,11 @@ export function applyTheme(theme: ThemeOption): void {
     if (body) {
       body.classList.remove('light-mode');
     }
+  }
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', resolved === 'dark' ? '#090b10' : '#f8fafc');
   }
 
   // 3. Dispatch custom event for active React listeners/components

@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { MOCK_USERS, type MockUser, type UserRole } from '@/data/mockAuth';
+import { isPreviewMode } from '@/lib/appMode';
+import { switchPreviewRole } from '@/lib/previewMockApi';
 import {
   ApiError,
   BackendUnavailableError,
@@ -63,6 +65,10 @@ interface AuthContextValue {
   error: string | null;
   /** Dang dung backend that hay mock (de hien canh bao tren UI neu can) */
   backend: Backend;
+  /** true khi dang chay Frontend Preview Mode (VITE_APP_MODE=preview) */
+  isPreviewMode: boolean;
+  /** Chuyen nhanh tai khoan Preview (chi hoat dong trong Preview Mode) */
+  switchPreviewAccount: (role: UserRole | null) => AuthResult;
   login: (email: string, password: string) => Promise<AuthResult>;
   signup: (name: string, email: string, password: string, code?: string) => Promise<AuthResult>;
   /** Gui ma xac nhan dang ky. Tra ve null neu loi (loi nam trong `error`) */
@@ -440,6 +446,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [userId, backend],
   );
 
+  const switchPreviewAccount = useCallback((role: UserRole | null): AuthResult => {
+    if (!isPreviewMode) return { success: false };
+    setError(null);
+    const session = switchPreviewRole(role);
+    setAccessToken(session ? session.accessToken : null);
+    if (!session) {
+      setUser(null);
+      return { success: true };
+    }
+    const authUser = toAuthUser(session.user);
+    setUser(authUser);
+    return toResult(authUser);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -448,6 +468,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         error,
         backend,
+        isPreviewMode,
+        switchPreviewAccount,
         clearError,
         updateUser,
         login,

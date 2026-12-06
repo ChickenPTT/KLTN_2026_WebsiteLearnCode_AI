@@ -15,6 +15,9 @@ import { isMultiDeck } from '@/lib/flashcardDeckIds';
 import { getCachedPublishedProblems } from '@/hooks/usePublishedProblems';
 import { AccessDeniedPage } from '@/pages/user/AccessDeniedPage';
 import { buildPath, currentPath, parseLegacyHash, parseLocation } from '@/lib/routes';
+import { isPreviewMode } from '@/lib/appMode';
+import { PreviewModeBar } from '@/components/PreviewModeBar';
+import { contestApi } from '@/lib/contestApi';
 
 const VIEW_KEY = 'current_view';
 const CONTEST_ATTEMPT_KEY = 'contest_attempt_id';
@@ -245,10 +248,16 @@ function App() {
       seasonId?: string;
       flashcardSetId?: string;
     },
-    options?: { replace?: boolean },
+    options?: { replace?: boolean; previewRole?: UserRole | null },
   ) => {
-    // Evaluate Route Guard
-    const guard = checkRouteAccess(v, user);
+    // Evaluate Route Guard (cho phép PreviewModeBar truyền role mới vừa switch)
+    const userForGuard =
+      options?.previewRole !== undefined
+        ? options.previewRole
+          ? { role: options.previewRole }
+          : null
+        : user;
+    const guard = checkRouteAccess(v, userForGuard);
     let effectiveView = v;
     let effectiveAuthMode = params?.authMode ?? authMode;
 
@@ -576,11 +585,34 @@ function App() {
     nav('result');
   };
 
+  // Preview Mode: mở trực tiếp /contest khi chưa có attemptId -> tự tạo lượt mô phỏng
+  useEffect(() => {
+    if (!isPreviewMode || view !== 'contest' || contestAttemptId || !user) return;
+    let cancelled = false;
+    contestApi
+      .start()
+      .then((attempt) => {
+        if (!cancelled) {
+          setContestAttemptId(attempt.id);
+          try {
+            sessionStorage.setItem(CONTEST_ATTEMPT_KEY, String(attempt.id));
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [view, contestAttemptId, user]);
+
   // Đang khôi phục phiên sau F5: trang cần đăng nhập (và trang login) chờ thay vì nháy form đăng nhập
   if (initializing && SESSION_DEPENDENT_VIEWS.includes(view)) {
     return <FullPageLoader />;
   }
 
+  const renderView = () => {
   // ── Auth ──────────────────────────────────────────────────────────────────
   if (view === 'auth') {
     return (
@@ -1182,6 +1214,23 @@ function App() {
       onGoStartPractice={goStartPractice}
       onLoggedOut={handleLoggedOut}
     />
+  );
+  };
+
+  return (
+    <>
+      {renderView()}
+      {isPreviewMode && (
+        <PreviewModeBar
+          currentView={view}
+          currentAdminTab={adminTab}
+          currentLeagueSub={leagueSubTab}
+          currentSeasonMode={seasonConfigMode}
+          onNavigate={(v, params, previewRole) => nav(v, params, { previewRole })}
+          onGoContest={goContest}
+        />
+      )}
+    </>
   );
 }
 

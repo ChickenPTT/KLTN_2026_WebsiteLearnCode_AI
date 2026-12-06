@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="48" y1="36" x2="464" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3defd"/>
+      <stop offset="32%" stop-color="#b98efb"/>
+      <stop offset="72%" stop-color="#8b55fc"/>
+      <stop offset="100%" stop-color="#6c2dfa"/>
+    </linearGradient>
+    <radialGradient id="topGlow" cx="22%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bulbGrad" x1="230" y1="42" x2="288" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef9a7"/>
+      <stop offset="55%" stop-color="#fddf47"/>
+      <stop offset="100%" stop-color="#eea030"/>
+    </linearGradient>
+    <clipPath id="squircleClip">
+      <rect x="12" y="12" width="488" height="488" rx="116"/>
+    </clipPath>
+    <clipPath id="bodyClip">
+      <path d="M74 404 C72 346, 118 224, 168 224 C202 224, 218 274, 246 274 C278 274, 342 178, 388 178 C422 178, 434 316, 438 402 C440 422, 360 432, 256 432 C152 432, 75 422, 74 404 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Rounded Squircle Background matching mnemonic-logo.png -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="12" y="12" width="488" height="488" fill="url(#bgGrad)"/>
+    <rect x="12" y="12" width="488" height="488" fill="url(#topGlow)"/>
+    <path d="M12 318 Q185 275 330 330 T500 280 L500 500 L12 500 Z" fill="#6326f0" opacity="0.22"/>
+    <path d="M350 12 Q410 150 500 220 L500 12 Z" fill="#6224ef" opacity="0.22"/>
+  </g>
+  <rect x="12" y="12" width="488" height="488" rx="116" fill="none" stroke="#5b21d6" stroke-opacity="0.35" stroke-width="4"/>
+
+  <!-- Code brackets </> on left -->
+  <g fill="none" stroke="#eee4ff" stroke-opacity="0.72" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M72 166 L50 184 L72 202"/>
+    <path d="M100 156 L82 210"/>
+    <path d="M110 166 L132 184 L110 202"/>
+  </g>
+
+  <!-- Sparkle star on right -->
+  <path d="M462 254 Q464 274 484 276 Q464 278 462 298 Q460 278 440 276 Q460 274 462 254 Z" fill="#efe6ff" opacity="0.82"/>
+
+  <!-- Light rays around bulb -->
+  <g stroke="#fddd58" stroke-width="14" stroke-linecap="round">
+    <line x1="158" y1="58" x2="188" y2="72"/>
+    <line x1="152" y1="106" x2="184" y2="96"/>
+    <line x1="358" y1="58" x2="328" y2="72"/>
+    <line x1="364" y1="106" x2="332" y2="96"/>
+  </g>
+
+  <!-- Lightbulb -->
+  <g>
+    <path d="M214 84 C214 54, 234 38, 258 38 C282 38, 302 54, 302 84 C302 104, 286 116, 282 134 L234 134 C230 116, 214 104, 214 84 Z"
+          fill="url(#bulbGrad)" stroke="#0f0245" stroke-width="11" stroke-linejoin="round"/>
+    <!-- Highlight on bulb glass -->
+    <path d="M230 74 C231 58, 244 49, 257 48" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.8"/>
+    <!-- Warm filament loops -->
+    <path d="M245 130 C242 106, 229 88, 240 81 C249 76, 256 92, 258 106 C260 92, 267 76, 276 81 C287 88, 274 106, 271 130"
+          fill="none" stroke="#df7a14" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Screw base -->
+    <path d="M235 135 L281 135 L278 153 C276 161, 268 165, 258 165 C248 165, 240 161, 238 153 Z"
+          fill="#f4edff" stroke="#0f0245" stroke-width="10" stroke-linejoin="round"/>
+    <line x1="237" y1="146" x2="279" y2="146" stroke="#0f0245" stroke-width="7" stroke-linecap="round"/>
+    <path d="M248 164 L268 164" stroke="#0f0245" stroke-width="9" stroke-linecap="round"/>
+  </g>
+
+  <!-- Curly spring wire -->
+  <path d="M258 169 C272 178, 274 194, 256 196 C240 198, 240 184, 258 184 C276 184, 276 206, 256 210 C240 213, 241 199, 258 201 C274 203, 270 226, 254 228 C243 229, 245 219, 256 221 C264 222, 263 234, 255 240"
+        fill="none" stroke="#0f0245" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Mascot drop shadow on squircle -->
+  <ellipse cx="258" cy="427" rx="190" ry="20" fill="#3a1296" opacity="0.45"/>
+
+  <!-- M-shaped Mascot Body -->
+  <g clip-path="url(#bodyClip)">
+    <rect x="70" y="170" width="375" height="270" fill="#faf5ff"/>
+    <!-- Soft lavender side & bottom shading -->
+    <path d="M368 175 C406 235, 390 365, 308 434 L445 434 L445 175 Z" fill="#d8befc" opacity="0.72"/>
+    <path d="M72 396 Q256 424 440 392 L440 440 L72 440 Z" fill="#e6d3fd" opacity="0.65"/>
+  </g>
+  <path d="M74 404 C72 346, 118 224, 168 224 C202 224, 218 274, 246 274 C278 274, 342 178, 388 178 C422 178, 434 316, 438 402 C440 422, 360 432, 256 432 C152 432, 75 422, 74 404 Z"
+        fill="none" stroke="#0f0245" stroke-width="14" stroke-linejoin="round"/>
+
+  <!-- Mascot Face: eyes, pink tongue & smile -->
+  <ellipse cx="195" cy="336" rx="10" ry="18" transform="rotate(8 195 336)" fill="#0f0245"/>
+  <ellipse cx="300" cy="342" rx="10" ry="18" transform="rotate(6 300 342)" fill="#0f0245"/>
+  <path d="M214 388 C210 407, 232 414, 245 402 C252 395, 251 384, 246 376 C234 373, 217 377, 214 388 Z"
+        fill="#fb587b" stroke="#0f0245" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M214 388 C236 410, 274 408, 302 374" fill="none" stroke="#0f0245" stroke-width="9" stroke-linecap="round"/>
+</svg>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#090b10" />
+    <meta name="theme-color" content="#f8fafc" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Khi bấm link sang trang khác chỉ gửi tên miền, không gửi đường dẫn đầy đủ (vd. mã trong link đặt lại mật khẩu) -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -15,11 +15,12 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('app_theme') || 'dark';
-          var isDark = saved === 'dark';
-          if (saved === 'system') {
-            isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          }
+          var saved = localStorage.getItem('app_theme');
+          var isDark =
+                  saved === 'dark' ||
+                  (saved === 'system' &&
+                          window.matchMedia &&
+                          window.matchMedia('(prefers-color-scheme: dark)').matches);
           var root = document.documentElement;
           if (!isDark) {
             root.setAttribute('data-theme', 'light');
@@ -27,6 +28,10 @@
           } else {
             root.setAttribute('data-theme', 'dark');
             root.classList.remove('light-mode');
+          }
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) {
+            metaTheme.setAttribute('content', isDark ? '#090b10' : '#f8fafc');
           }
         } catch (e) {}
       })();
