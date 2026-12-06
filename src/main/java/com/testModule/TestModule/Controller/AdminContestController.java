@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-// Quyen: GET cho ADMIN/TEACHER, ghi chi ADMIN (theo rule /api/admin/** trong SecurityConfig)
 @RestController
 @RequestMapping("/api/admin/contest/seasons")
 public class AdminContestController {

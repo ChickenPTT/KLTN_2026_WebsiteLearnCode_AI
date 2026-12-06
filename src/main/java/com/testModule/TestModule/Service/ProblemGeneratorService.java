@@ -5,6 +5,8 @@ import com.testModule.TestModule.Model.*;
 import com.testModule.TestModule.Repository.ProblemRepository;
 import com.testModule.TestModule.Repository.TemplateRepository;
 import com.testModule.TestModule.Service.IF.IProblemGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,6 +17,7 @@ import java.util.*;
 public class ProblemGeneratorService implements IProblemGenerator {
 
     private static final int Number_Tescase = 3;
+    private static final Logger log = LoggerFactory.getLogger(ProblemGeneratorService.class);
 
     private final TemplateRepository templateRepository;
     private final ProblemRepository problemRepository;
@@ -40,13 +43,19 @@ public class ProblemGeneratorService implements IProblemGenerator {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy template_id: " + templateId));
 
 
+        // Do thoi gian tung buoc -> ghi log "[SINH DE] ..." de biet cham o dau
+        long tStart = System.nanoTime();
+        List<Long> judgeMs = new ArrayList<>();
+
         // Bước 1: random input + chạy reference solution để lấy output chuẩn
         List<TestCaseEntity> testCases = new ArrayList<>();
         for (int i = 0; i < Number_Tescase; i++) {
             String input = generateInput(template);
 
+            long tJudge = System.nanoTime();
             Map<String, Object> result = judgeService.runCode(
                     template.getReferenceSolutionCode(), template.getLanguageId(), input);
+            judgeMs.add(msSince(tJudge));
 
             String expectedOutput = "";
             if (result.get("stdout_decoded") != null) {
@@ -65,12 +74,15 @@ public class ProblemGeneratorService implements IProblemGenerator {
 
         // Bước 2: paraphrase đề bài (tùy chọn)
         String finalStatement = template.getStatementPattern();
+        long aiMs = 0;
         if (useAiParaphrase) {
+            long tAi = System.nanoTime();
             String prompt = "Viết lại đề bài lập trình sau bằng ngữ cảnh/tên biến khác, "
                     + "GIỮ NGUYÊN yêu cầu đầu vào/đầu ra và độ khó, chỉ đổi cách diễn đạt. "
                     + "Chỉ trả về đề bài đã viết lại, không thêm lời dẫn:\n\n"
                     + template.getStatementPattern();
             finalStatement = geminiService.askGemini(prompt);
+            aiMs = msSince(tAi);
         }
 
         // Bước 3: lưu thành Problem mới, status = DRAFT
@@ -90,7 +102,19 @@ public class ProblemGeneratorService implements IProblemGenerator {
         }
         problem.setTestCases(testCases);
 
-        return problemRepository.save(problem); // cascade lưu luôn cả test case
+        long tDb = System.nanoTime();
+        Problem saved = problemRepository.save(problem); // cascade lưu luôn cả test case
+        long dbMs = msSince(tDb);
+
+        long judgeTotal = judgeMs.stream().mapToLong(Long::longValue).sum();
+        log.info("[SINH DE] template={} | tong={} ms | Judge0 {} lan={} ms {} | AI viet lai={} | luu DB={} ms",
+                templateId, msSince(tStart), judgeMs.size(), judgeTotal, judgeMs,
+                useAiParaphrase ? aiMs + " ms" : "khong dung", dbMs);
+        return saved;
+    }
+
+    private static long msSince(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     // Random input dựa vào generatorType của template

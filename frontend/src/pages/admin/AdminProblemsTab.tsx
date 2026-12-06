@@ -923,7 +923,6 @@ export function AdminProblemsTab({
                       <th>Tên bài tập</th>
                       <th>Kiểu bài / Chủ đề</th>
                       <th>Độ khó</th>
-                      <th>Tình trạng AI Test</th>
                       <th>Công khai</th>
                       <th style={{ textAlign: 'center', width: '120px' }}>Thao tác</th>
                     </tr>
@@ -981,24 +980,9 @@ export function AdminProblemsTab({
                             </span>
                           </td>
 
-                          {/* 5. Tình trạng AI Test */}
-                          <td>
-                            <span
-                              className={`verify-status-badge ${isVerified ? 'verified' : 'pending'}`}
-                              onClick={() => handleToggleVerification(prob)}
-                              title={isVerified ? 'Bài đã được test thành công' : 'Bấm để mở Sandbox chạy test kiểm thử AI'}
-                            >
-                              {isVerified ? (
-                                <>
-                                  <CheckCircle2 size={13} /> Đã test AI
-                                </>
-                              ) : (
-                                <>
-                                  <FlaskConical size={13} /> Chờ kiểm thử
-                                </>
-                              )}
-                            </span>
-                          </td>
+
+
+
 
                           {/* 6. Công khai Toggle Switch */}
                           <td>
