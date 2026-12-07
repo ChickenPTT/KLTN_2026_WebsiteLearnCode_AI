@@ -136,9 +136,9 @@ export function ScoringGuidePage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid rgba(94,143,250,0.2)' }}>
-                  <th style={{ textAlign: 'left', padding: '8px 12px', color: '#94a3b8', fontSize: '13px' }}>Mức độ khó</th>
-                  <th style={{ textAlign: 'left', padding: '8px 12px', color: '#94a3b8', fontSize: '13px' }}>Điểm trần</th>
-                  <th style={{ textAlign: 'left', padding: '8px 12px', color: '#94a3b8', fontSize: '13px' }}>Band tương ứng</th>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--text-muted)', fontSize: '13px' }}>Mức độ khó</th>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--text-muted)', fontSize: '13px' }}>Điểm trần</th>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--text-muted)', fontSize: '13px' }}>Band tương ứng</th>
                 </tr>
               </thead>
               <tbody>
@@ -351,7 +351,7 @@ export function ScoringGuidePage({
           <div className="scoring-factors-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <div style={{ padding: '20px', background: 'rgba(94,143,250,0.06)', borderRadius: '12px', border: '1px solid rgba(94,143,250,0.15)' }}>
               <h3 style={{ margin: '0 0 12px', fontSize: '15px' }}>🚀 Cold start</h3>
-              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', lineHeight: 1.8, color: '#cbd5e1' }}>
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', lineHeight: 1.8, color: 'var(--text-body)' }}>
                 <li><strong>&lt; 2 bài:</strong> "Chưa đủ dữ liệu" — không hiển thị band.</li>
                 <li><strong>2–4 bài:</strong> "Đang đánh giá" — band tạm thời, độ tin cậy thấp.</li>
                 <li><strong>≥ 5 bài:</strong> Band ổn định, độ tin cậy cao.</li>
@@ -359,7 +359,7 @@ export function ScoringGuidePage({
             </div>
             <div style={{ padding: '20px', background: 'rgba(244,63,94,0.06)', borderRadius: '12px', border: '1px solid rgba(244,63,94,0.15)' }}>
               <h3 style={{ margin: '0 0 12px', fontSize: '15px' }}>🛡️ Vùng đệm ±2</h3>
-              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', lineHeight: 1.8, color: '#cbd5e1' }}>
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', lineHeight: 1.8, color: 'var(--text-body)' }}>
                 <li>Điểm 38–41: Vẫn giữ band Cơ bản.</li>
                 <li>Điểm ≥ 42: Mới lên band Trung bình.</li>
                 <li>Điểm ≤ 38: Mới xuống band Cơ bản.</li>

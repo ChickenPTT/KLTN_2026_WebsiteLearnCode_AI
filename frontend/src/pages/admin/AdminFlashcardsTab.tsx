@@ -378,7 +378,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
           <AlertTriangle size={48} style={{ color: '#f59e0b', margin: '0 auto 16px' }} />
           <h2 style={{ color: '#dc2626', marginBottom: '8px' }}>Lỗi tải dữ liệu</h2>
           <p style={{ color: '#64748b', marginBottom: '16px' }}>{loadError}</p>
-          <p style={{ color: '#94a3b8', fontSize: '14px' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
             Kiểm tra console trình duyệt (F12) để xem chi tiết lỗi. Đảm bảo backend đang chạy và cơ sở dữ liệu đã được cập nhật.
           </p>
           <button
@@ -629,7 +629,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
               })
             ) : (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '40px 16px', color: '#94a3b8' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)' }}>
                   <BookOpen size={36} style={{ display: 'block', margin: '0 auto 10px', opacity: 0.5 }} />
                   <p style={{ margin: 0 }}>Không tìm thấy bộ flashcard nào phù hợp.</p>
                 </td>
@@ -685,7 +685,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
               <div>
                 <h3 className="dialog-title" style={{ margin: 0 }}>{previewSet.title}</h3>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '13px', color: '#94a3b8' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                     {previewSet.cards?.length || previewSet.wordCount} thuật ngữ
                   </span>
                   <span style={{ color: '#334155' }}>•</span>
@@ -725,7 +725,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
                   ))}
                 </div>
               ) : (
-                <div style={{ textAlign: 'center', padding: '30px 0', color: '#94a3b8' }}>
+                <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--text-muted)' }}>
                   <p>Bộ thẻ này chưa có danh sách từ vựng chi tiết.</p>
                 </div>
               )}

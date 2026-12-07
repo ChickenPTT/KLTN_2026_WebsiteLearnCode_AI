@@ -189,7 +189,7 @@ export function AdminUserDetailModal({
 
         {/* Topic Level Statistics */}
         <div className="history-code-block" style={{ marginBottom: '20px', padding: '16px' }}>
-          <h4 style={{ margin: '0 0 14px', fontSize: '14px', color: '#c8d0e8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h4 style={{ margin: '0 0 14px', fontSize: '14px', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Flame size={16} className="text-yellow" /> Thống kê trình độ theo từng chủ đề của người dùng
           </h4>
 

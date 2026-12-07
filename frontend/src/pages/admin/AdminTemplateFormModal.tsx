@@ -235,7 +235,7 @@ function AdminTemplateFormModal({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#60a5fa' }}>
               <SlidersHorizontal size={16} /> Thông số ràng buộc sinh dữ liệu ngẫu nhiên (Random Constraints)
             </div>
-            <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
               💡 Hệ thống sẽ dựa trên 4 chỉ số này để khi sinh (random) đề bài mới, số lượng phần tử và các giá trị trong mảng/chuỗi luôn nằm chuẩn trong khoảng đã thiết lập.
             </p>
 

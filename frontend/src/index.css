@@ -5719,8 +5719,8 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .admin-table-container {
   width: 100%;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid #252c3d;
+  background: #111520;
   overflow: hidden;
 }
 
@@ -7166,6 +7166,12 @@ html[data-theme="light"] .audit-time {
 }
 
 /* Admin Tables, Selects & Inputs */
+.light-mode .admin-table-container,
+html[data-theme="light"] .admin-table-container {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
 .light-mode .admin-table,
 html[data-theme="light"] .admin-table,
 .light-mode .admin-problems-table,

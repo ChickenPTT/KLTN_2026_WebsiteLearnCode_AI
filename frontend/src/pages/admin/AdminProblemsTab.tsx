@@ -859,7 +859,7 @@ export function AdminProblemsTab({
               </label>
 
               {addError && (
-                <div style={{ color: '#f87171', fontSize: '13px', fontWeight: 500 }}>{addError}</div>
+                <div style={{ color: 'var(--danger)', fontSize: '13px', fontWeight: 500 }}>{addError}</div>
               )}
 
               <div className="dialog-actions" style={{ marginTop: '12px' }}>
@@ -1020,7 +1020,7 @@ export function AdminProblemsTab({
                       return (
                         <tr key={prob.id}>
                           {/* 1. STT */}
-                          <td style={{ textAlign: 'center', fontWeight: 600, color: '#64748b' }}>
+                          <td style={{ textAlign: 'center', fontWeight: 600, color: 'var(--text-muted)' }}>
                             {startItemIdx + idx}
                           </td>
 
@@ -1160,16 +1160,16 @@ export function AdminProblemsTab({
               style={{
                 padding: '48px 24px',
                 textAlign: 'center',
-                color: '#7d8599',
-                background: 'rgba(255, 255, 255, 0.015)',
+                color: 'var(--text-muted)',
+                background: 'var(--surface-2)',
                 borderRadius: '12px',
-                border: '1px dashed #1e2638',
+                border: '1px dashed var(--border)',
               }}
             >
-              <p style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: '#94a3b8' }}>
+              <p style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: 'var(--text)' }}>
                 Không tìm thấy bài tập nào phù hợp với bộ lọc hiện tại.
               </p>
-              <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
                 Thử thay đổi từ khóa tìm kiếm hoặc chọn lại các bộ lọc cấp độ, kiểu bài.
               </p>
             </div>

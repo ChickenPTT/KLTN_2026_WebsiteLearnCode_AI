@@ -31,11 +31,11 @@ interface ContestPageProps {
 }
 
 const SLOT_STYLE: Record<SlotStatus, { label: string; className: string }> = {
-  LOCKED: { label: 'Chưa mở', className: 'bg-slate-100 text-slate-400 ring-slate-200' },
+  LOCKED: { label: 'Chưa mở', className: 'bg-slate-100 dark:bg-[#1e2638] text-slate-400 dark:text-slate-500 ring-slate-200' },
   OPEN: { label: 'Đang làm', className: 'bg-violet-600 text-white ring-violet-600' },
   SOLVED: { label: 'Đúng', className: 'bg-emerald-500 text-white ring-emerald-500' },
-  SKIPPED: { label: 'Bỏ qua', className: 'bg-amber-100 text-amber-700 ring-amber-300' },
-  UNSOLVED: { label: 'Chưa xong', className: 'bg-red-100 text-red-600 ring-red-200' },
+  SKIPPED: { label: 'Bỏ qua', className: 'bg-amber-100 text-amber-700 dark:text-amber-300 ring-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/40' },
+  UNSOLVED: { label: 'Chưa xong', className: 'bg-red-100 text-red-600 dark:bg-red-500/10 dark:text-red-300 ring-red-200 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/40' },
 };
 
 function errorText(e: unknown, fallback: string): string {
@@ -190,7 +190,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
       <div className="page-shell league-page grid min-h-screen place-items-center px-4">
         <Card className="max-w-md px-6 py-10 text-center">
           <XCircle className="mx-auto h-10 w-10 text-red-400" />
-          <p className="mt-3 text-sm text-slate-600">{loadError}</p>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{loadError}</p>
           <button onClick={onBack} className="mt-5 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white">
             Về trang Đấu hạng
           </button>
@@ -201,7 +201,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
 
   if (!attempt) {
     return (
-      <div className="page-shell league-page grid min-h-screen place-items-center text-slate-500">
+      <div className="page-shell league-page grid min-h-screen place-items-center text-slate-500 dark:text-slate-400 dark:text-slate-500">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
@@ -244,26 +244,26 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
               <h1 className="mt-1 text-2xl font-extrabold">Lượt thi đã kết thúc</h1>
             </div>
             <div className="grid grid-cols-2 gap-4 px-6 py-6">
-              <div className="rounded-xl bg-slate-50 p-4 text-center">
-                <p className="text-xs text-slate-400">Bài làm đúng</p>
-                <p className="mt-1 text-3xl font-bold text-slate-900">
+              <div className="rounded-xl bg-slate-50 dark:bg-[#171d2c] p-4 text-center">
+                <p className="text-xs text-slate-400 dark:text-slate-500">Bài làm đúng</p>
+                <p className="mt-1 text-3xl font-bold text-slate-900 dark:text-slate-100">
                   {attempt.solvedCount}/{total}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-4 text-center">
-                <p className="text-xs text-slate-400">Thời gian làm bài</p>
-                <p className="mt-1 text-3xl font-bold text-slate-900">{formatClock(attempt.totalTimeSeconds)}</p>
+              <div className="rounded-xl bg-slate-50 dark:bg-[#171d2c] p-4 text-center">
+                <p className="text-xs text-slate-400 dark:text-slate-500">Thời gian làm bài</p>
+                <p className="mt-1 text-3xl font-bold text-slate-900 dark:text-slate-100">{formatClock(attempt.totalTimeSeconds)}</p>
               </div>
             </div>
-            <div className="border-t border-slate-100 px-6 py-5">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Kết quả từng bài</p>
+            <div className="border-t border-slate-100 dark:border-[#232b3e] px-6 py-5">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:text-slate-500">Kết quả từng bài</p>
               <ul className="space-y-2">
                 {attempt.problems.map((s) => (
                   <li key={s.position} className="flex items-center justify-between text-sm">
-                    <span className="text-slate-700">Bài {s.position + 1}</span>
+                    <span className="text-slate-700 dark:text-slate-200">Bài {s.position + 1}</span>
                     <span className="flex items-center gap-3">
-                      <span className="text-xs text-slate-400">{s.submitCount} lần nộp</span>
-                      {s.status === 'SOLVED' && <span className="font-mono text-slate-600">{formatClock(s.timeSeconds)}</span>}
+                      <span className="text-xs text-slate-400 dark:text-slate-500">{s.submitCount} lần nộp</span>
+                      {s.status === 'SOLVED' && <span className="font-mono text-slate-600 dark:text-slate-300">{formatClock(s.timeSeconds)}</span>}
                       <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${SLOT_STYLE[s.status].className}`}>
                         {SLOT_STYLE[s.status].label}
                       </span>
@@ -272,7 +272,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
                 ))}
               </ul>
             </div>
-            <div className="border-t border-slate-100 px-6 py-5 text-center">
+            <div className="border-t border-slate-100 dark:border-[#232b3e] px-6 py-5 text-center">
               <button
                 onClick={onBack}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white"
@@ -289,16 +289,16 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
   return (
     <div className="page-shell league-page flex h-screen flex-col">
       {/* Thanh trên: quay lại · tiến độ · đồng hồ */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#232b3e] bg-white dark:bg-[#121622] px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-[#1e2638] dark:hover:bg-[#1e2638]"
             title="Rời trang (lượt thi vẫn tiếp tục tính giờ)"
           >
             <ArrowLeft className="h-4 w-4" /> Đấu hạng
           </button>
-          <span className="hidden text-sm text-slate-400 sm:inline">
+          <span className="hidden text-sm text-slate-400 dark:text-slate-500 sm:inline">
             {attempt.seasonName} · Lượt {attempt.attemptNo}/{attempt.maxAttempts}
           </span>
         </div>
@@ -306,7 +306,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
         <div className="flex items-center gap-3">
           <span
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-sm font-bold ${
-              lowTime ? 'bg-red-100 text-red-600' : 'bg-violet-100 text-violet-700'
+              lowTime ? 'bg-red-100 text-red-600 dark:bg-red-500/10 dark:text-red-300' : 'bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300'
             }`}
           >
             <Clock className="h-4 w-4" /> {formatClock(remaining)}
@@ -314,7 +314,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
           <button
             onClick={doFinish}
             disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#232b3e] px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:bg-[#171d2c] dark:hover:bg-[#1e2638] disabled:opacity-50"
           >
             <Flag className="h-4 w-4" /> Kết thúc lượt
           </button>
@@ -322,34 +322,34 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
       </header>
 
       {!current ? (
-        <div className="grid flex-1 place-items-center text-slate-500">
+        <div className="grid flex-1 place-items-center text-slate-500 dark:text-slate-400 dark:text-slate-500">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 lg:grid-cols-2">
           {/* Đề bài */}
-          <section className="min-h-0 overflow-y-auto border-b border-slate-200 bg-white px-5 py-5 lg:border-b-0 lg:border-r sm:px-7">
+          <section className="min-h-0 overflow-y-auto border-b border-slate-200 dark:border-[#232b3e] bg-white dark:bg-[#121622] px-5 py-5 lg:border-b-0 lg:border-r sm:px-7">
             <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">
               Bài {current.position + 1}/{total}
               {current.topic ? ` · ${current.topic}` : ''}
             </p>
-            <h1 className="mt-1 text-xl font-bold text-slate-900">{current.title}</h1>
-            <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{current.statement}</p>
+            <h1 className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">{current.title}</h1>
+            <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">{current.statement}</p>
 
             {current.samples.length > 0 && (
               <div className="mt-6 space-y-3">
                 {current.samples.map((s, i) => (
-                  <div key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                    <p className="mb-2 font-semibold text-slate-700">Ví dụ {i + 1}</p>
-                    <p className="text-xs text-slate-400">Input</p>
-                    <pre className="mt-1 whitespace-pre-wrap font-mono text-slate-800">{s.input}</pre>
-                    <p className="mt-3 text-xs text-slate-400">Output</p>
-                    <pre className="mt-1 whitespace-pre-wrap font-mono text-slate-800">{s.expectedOutput}</pre>
+                  <div key={i} className="rounded-xl border border-slate-200 dark:border-[#232b3e] bg-slate-50 dark:bg-[#171d2c] p-4 text-sm">
+                    <p className="mb-2 font-semibold text-slate-700 dark:text-slate-200">Ví dụ {i + 1}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">Input</p>
+                    <pre className="mt-1 whitespace-pre-wrap font-mono text-slate-800 dark:text-slate-200">{s.input}</pre>
+                    <p className="mt-3 text-xs text-slate-400 dark:text-slate-500">Output</p>
+                    <pre className="mt-1 whitespace-pre-wrap font-mono text-slate-800 dark:text-slate-200">{s.expectedOutput}</pre>
                   </div>
                 ))}
               </div>
             )}
-            <ul className="mt-6 list-disc space-y-1 pl-5 text-xs text-slate-500">
+            <ul className="mt-6 list-disc space-y-1 pl-5 text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500">
               <li>Đọc dữ liệu từ stdin và in kết quả ra stdout.</li>
               <li>Với Java, lớp chứa hàm main phải tên là <code>Main</code>.</li>
               <li>"Chạy thử" chỉ dùng test mẫu và không tính lần nộp.</li>
@@ -358,11 +358,11 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
 
           {/* Khung code + kết quả */}
           <section className="flex min-h-0 flex-col">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#232b3e] bg-white dark:bg-[#121622] px-4 py-2">
               <select
                 value={language}
                 onChange={(e) => handleLanguageChange(e.target.value as CodeLanguage)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700"
+                className="rounded-lg border border-slate-200 dark:border-[#232b3e] bg-white dark:bg-[#121622] px-2.5 py-1.5 text-sm text-slate-700 dark:text-slate-200"
               >
                 <option value="java">Java</option>
                 <option value="python">Python</option>
@@ -371,14 +371,14 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
                 <button
                   onClick={doSkip}
                   disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-500/30 px-3 py-1.5 text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 disabled:opacity-50"
                 >
                   {busy === 'skip' ? <Loader2 className="h-4 w-4 animate-spin" /> : <SkipForward className="h-4 w-4" />} Bỏ qua
                 </button>
                 <button
                   onClick={doRun}
                   disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#232b3e] px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:bg-[#171d2c] dark:hover:bg-[#1e2638] disabled:opacity-50"
                 >
                   {busy === 'run' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Chạy thử
                 </button>
@@ -411,10 +411,10 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
             </div>
 
             {(verdict || actionError || results) && (
-              <div className="max-h-[38%] overflow-y-auto border-t border-slate-200 bg-white px-4 py-3 text-sm">
-                {actionError && <p className="font-medium text-red-500">{actionError}</p>}
+              <div className="max-h-[38%] overflow-y-auto border-t border-slate-200 dark:border-[#232b3e] bg-white dark:bg-[#121622] px-4 py-3 text-sm">
+                {actionError && <p className="font-medium text-red-500 dark:text-red-400">{actionError}</p>}
                 {verdict && (
-                  <p className={`flex items-center gap-1.5 font-semibold ${verdict.ok ? 'text-emerald-600' : 'text-red-500'}`}>
+                  <p className={`flex items-center gap-1.5 font-semibold ${verdict.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
                     {verdict.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
                     {verdict.text}
                   </p>
@@ -422,20 +422,20 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
                 {results && (
                   <ul className="mt-2 space-y-2">
                     {results.map((r, i) => (
-                      <li key={i} className="rounded-lg border border-slate-200 p-2.5">
-                        <p className={`text-xs font-semibold ${r.passed ? 'text-emerald-600' : 'text-red-500'}`}>
+                      <li key={i} className="rounded-lg border border-slate-200 dark:border-[#232b3e] p-2.5">
+                        <p className={`text-xs font-semibold ${r.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
                           Test {i + 1}: {r.passed ? 'Đạt' : r.status || 'Sai'}
                           {r.input == null && ' (test ẩn)'}
                         </p>
                         {r.input != null && !r.passed && (
-                          <div className="mt-1 grid gap-1 font-mono text-xs text-slate-600">
+                          <div className="mt-1 grid gap-1 font-mono text-xs text-slate-600 dark:text-slate-300">
                             <span>Input: {r.input}</span>
                             <span>Mong đợi: {r.expectedOutput}</span>
                             <span>Nhận được: {r.actualOutput || '(trống)'}</span>
                           </div>
                         )}
                         {r.errorOutput && (
-                          <pre className="mt-1 whitespace-pre-wrap font-mono text-xs text-red-500">{r.errorOutput}</pre>
+                          <pre className="mt-1 whitespace-pre-wrap font-mono text-xs text-red-500 dark:text-red-400">{r.errorOutput}</pre>
                         )}
                       </li>
                     ))}

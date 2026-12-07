@@ -63,7 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
             {this.props.fallbackTitle || 'Đã có lỗi xảy ra'}
           </h2>
-          <p style={{ fontSize: '14px', color: '#94a3b8', marginBottom: '20px' }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '20px' }}>
             Không thể tải nội dung phần này. Vui lòng thử tải lại hoặc quay lại trang trước.
           </p>
           <button

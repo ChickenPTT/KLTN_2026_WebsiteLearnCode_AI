@@ -315,10 +315,10 @@ export function SettingsPage({
             {activeTab === 'appearance' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc', marginBottom: '8px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)', marginBottom: '8px' }}>
                     Chủ đề giao diện (Theme)
                   </h3>
-                  <p style={{ fontSize: '13.5px', color: '#94a3b8', marginBottom: '16px' }}>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '16px' }}>
                     Chọn giao diện hiển thị phù hợp với thị giác khi thực hành lập trình.
                   </p>
 
@@ -418,14 +418,14 @@ export function SettingsPage({
                   </div>
                 </div>
 
-                <div style={{ height: '1px', background: '#1e293b' }} />
+                <div style={{ height: '1px', background: 'var(--border)' }} />
 
                 {/* Ngôn ngữ */}
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc', marginBottom: '8px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)', marginBottom: '8px' }}>
                     Ngôn ngữ hiển thị (Language)
                   </h3>
-                  <p style={{ fontSize: '13.5px', color: '#94a3b8', marginBottom: '16px' }}>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '16px' }}>
                     Chọn ngôn ngữ ưu tiên cho giao diện người dùng và thuật ngữ bài tập.
                   </p>
 
@@ -449,17 +449,17 @@ export function SettingsPage({
             {activeTab === 'editor' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc', marginBottom: '8px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)', marginBottom: '8px' }}>
                     Cấu hình Trình Soạn Thảo (Code Editor)
                   </h3>
-                  <p style={{ fontSize: '13.5px', color: '#94a3b8', marginBottom: '20px' }}>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '20px' }}>
                     Tùy chỉnh font chữ, độ thụt lề và tính năng hỗ trợ gõ code trong bài luyện tập.
                   </p>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                   <div>
-                    <label style={{ fontSize: '13.5px', fontWeight: 600, color: '#e2e8f0', display: 'block', marginBottom: '8px' }}>
+                    <label style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text)', display: 'block', marginBottom: '8px' }}>
                       Kích thước font chữ (Font Size)
                     </label>
                     <SearchableSelect
@@ -476,7 +476,7 @@ export function SettingsPage({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '13.5px', fontWeight: 600, color: '#e2e8f0', display: 'block', marginBottom: '8px' }}>
+                    <label style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text)', display: 'block', marginBottom: '8px' }}>
                       Tab Size (Độ rộng Tab)
                     </label>
                     <SearchableSelect
@@ -491,16 +491,16 @@ export function SettingsPage({
                   </div>
                 </div>
 
-                <div style={{ height: '1px', background: '#1e293b' }} />
+                <div style={{ height: '1px', background: 'var(--border)' }} />
 
                 {/* Tự động gợi ý & Lưu draft */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                     <div>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
                         Tự động đóng ngoặc & gợi ý thông minh (Auto Bracket & Autocomplete)
                       </span>
-                      <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                      <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                         Tự động hoàn thành dấu `()`, `{}` và hiển thị gợi ý cú pháp khi gõ code.
                       </p>
                     </div>
@@ -514,10 +514,10 @@ export function SettingsPage({
 
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                     <div>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
                         Tự động lưu bản nháp mã nguồn (Auto-save Drafts)
                       </span>
-                      <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                      <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                         Lưu tự động code bạn đang viết mỗi 5 giây để không lo mất bài khi lỡ tải lại trang.
                       </p>
                     </div>
@@ -536,10 +536,10 @@ export function SettingsPage({
             {activeTab === 'notifications' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc', marginBottom: '8px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)', marginBottom: '8px' }}>
                     Thông Báo & Nhắc Nhở Học Tập
                   </h3>
-                  <p style={{ fontSize: '13.5px', color: '#94a3b8', marginBottom: '20px' }}>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '20px' }}>
                     Quản lý kênh nhận thông báo và thiết lập chuỗi nhắc nhở luyện tập hàng ngày.
                   </p>
                 </div>
@@ -547,10 +547,10 @@ export function SettingsPage({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                     <div>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
                         Nhận Email thông báo bài tập mới & Cập nhật hệ thống
                       </span>
-                      <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                      <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                         Gửi email cho bạn mỗi khi Giáo viên/AI xuất bản bộ đề luyện tập mới.
                       </p>
                     </div>
@@ -564,10 +564,10 @@ export function SettingsPage({
 
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                     <div>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
                         Nhắc nhở giữ chuỗi học tập (Streak Reminder)
                       </span>
-                      <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                      <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                         Cảnh báo khi bạn chưa làm bài tập trong ngày để không bị đứt chuỗi Streak.
                       </p>
                     </div>
@@ -600,19 +600,19 @@ export function SettingsPage({
             {activeTab === 'security' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc', marginBottom: '8px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)', marginBottom: '8px' }}>
                     Quyền Riêng Tư & Bảo Mật Mật Khẩu
                   </h3>
-                  <p style={{ fontSize: '13.5px', color: '#94a3b8', marginBottom: '20px' }}>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '20px' }}>
                     Quản lý hiển thị hồ sơ cá nhân và đổi mật khẩu truy cập tài khoản.
                   </p>
 
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                     <div>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
                         Công khai Tiến độ & Thành tích trên Bảng Xếp Hạng
                       </span>
-                      <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                      <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                         Cho phép học viên khác nhìn thấy điểm số và các bài tập bạn đã hoàn thành.
                       </p>
                     </div>
@@ -625,11 +625,11 @@ export function SettingsPage({
                   </label>
                 </div>
 
-                <div style={{ height: '1px', background: '#1e293b' }} />
+                <div style={{ height: '1px', background: 'var(--border)' }} />
 
                 {/* Form Đổi Mật Khẩu */}
                 <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '420px' }}>
-                  <h4 style={{ fontSize: '15px', fontWeight: 600, color: '#e2e8f0', margin: 0 }}>
+                  <h4 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text)', margin: 0 }}>
                     Thay đổi mật khẩu tài khoản
                   </h4>
 
@@ -678,7 +678,7 @@ export function SettingsPage({
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 0, color: '#64748b' }}
+                        style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 0, color: 'var(--text-muted)' }}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -693,7 +693,7 @@ export function SettingsPage({
                         borderRadius: '8px',
                         padding: '0.6rem 0.9rem',
                         fontSize: '0.85rem',
-                        color: '#f87171',
+                        color: 'var(--danger)',
                       }}
                     >
                       {pwError}
@@ -725,10 +725,10 @@ export function SettingsPage({
                   }}
                 >
                   <div style={{ flex: '1 1 260px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 600, color: '#e2e8f0' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
                       Không nhớ mật khẩu hiện tại?
                     </span>
-                    <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                    <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                       Gửi link đặt lại mật khẩu tới <strong>{user?.email ?? 'email của bạn'}</strong>. Tài khoản đăng
                       nhập bằng Google cũng có thể dùng cách này để tạo mật khẩu.
                     </p>
@@ -750,14 +750,14 @@ export function SettingsPage({
                   lockEmail={!!user?.email}
                 />
 
-                <div style={{ height: '1px', background: '#1e293b' }} />
+                <div style={{ height: '1px', background: 'var(--border)' }} />
 
                 {/* Xóa Cache & Dữ liệu bộ nhớ đệm */}
                 <div>
                   <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#ef4444', marginBottom: '6px' }}>
                     Dọn dẹp bộ nhớ đệm (Clear App Cache)
                   </h4>
-                  <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '12px' }}>
+                  <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '12px' }}>
                     Xóa các bản nháp tạm thời và làm sạch bộ nhớ trình duyệt nếu ứng dụng chạy chậm.
                   </p>
                   <button
