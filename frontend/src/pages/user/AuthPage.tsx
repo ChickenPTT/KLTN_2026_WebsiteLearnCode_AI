@@ -161,7 +161,7 @@ export function AuthPage({ onBack, initialMode, onLoginSuccess, onModeChange }: 
   const displayError = error || localError;
 
   return (
-    <div className="auth-shell">
+    <div className="auth-shell auth-light-fixed">
       <div className="auth-visual">
         <div className="auth-visual-glow" />
         <div className="auth-visual-content">
@@ -201,13 +201,13 @@ export function AuthPage({ onBack, initialMode, onLoginSuccess, onModeChange }: 
           {displayError && (
             <div
               style={{
-                background: 'rgba(239,68,68,0.12)',
-                border: '1px solid rgba(239,68,68,0.3)',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
                 borderRadius: '8px',
                 padding: '0.6rem 0.9rem',
                 marginBottom: '0.75rem',
                 fontSize: '0.85rem',
-                color: '#f87171',
+                color: '#dc2626',
               }}
             >
               {displayError}
@@ -218,13 +218,13 @@ export function AuthPage({ onBack, initialMode, onLoginSuccess, onModeChange }: 
           {isSignup && info && !displayError && (
             <div
               style={{
-                background: 'rgba(34,197,94,0.12)',
-                border: '1px solid rgba(34,197,94,0.3)',
+                background: '#f0fdf4',
+                border: '1px solid #bbf7d0',
                 borderRadius: '8px',
                 padding: '0.6rem 0.9rem',
                 marginBottom: '0.75rem',
                 fontSize: '0.85rem',
-                color: '#4ade80',
+                color: '#15803d',
               }}
             >
               {info}

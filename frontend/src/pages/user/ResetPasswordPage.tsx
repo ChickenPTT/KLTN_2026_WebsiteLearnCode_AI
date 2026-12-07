@@ -89,13 +89,13 @@ export function ResetPasswordPage({ onBack, onGoLogin, onResetDone }: ResetPassw
   const errorBox = error && (
     <div
       style={{
-        background: 'rgba(239,68,68,0.12)',
-        border: '1px solid rgba(239,68,68,0.3)',
+        background: '#fef2f2',
+        border: '1px solid #fecaca',
         borderRadius: 8,
         padding: '0.6rem 0.9rem',
         marginBottom: '0.75rem',
         fontSize: '0.85rem',
-        color: '#f87171',
+        color: '#dc2626',
       }}
     >
       {error}
@@ -103,7 +103,7 @@ export function ResetPasswordPage({ onBack, onGoLogin, onResetDone }: ResetPassw
   );
 
   return (
-    <div className="auth-shell">
+    <div className="auth-shell auth-light-fixed">
       <div className="auth-visual">
         <div className="auth-visual-glow" />
         <div className="auth-visual-content">
