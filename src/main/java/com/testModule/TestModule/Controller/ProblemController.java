@@ -6,6 +6,7 @@ import com.testModule.TestModule.Model.VerifyResult;
 import com.testModule.TestModule.Security.AuthUserDetails;
 import com.testModule.TestModule.Service.ProblemService;
 import com.testModule.TestModule.dto.ProblemView;
+import com.testModule.TestModule.dto.ProblemWriteRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,6 +51,12 @@ public class ProblemController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài tập id: " + id);
         }
         return ProblemView.from(problem);
+    }
+
+    // Giao vien/admin them bai luyen tap bang tay -> luu DRAFT, cho duyet
+    @PostMapping
+    public ProblemView createProblem(@RequestBody ProblemWriteRequest request) {
+        return ProblemView.fromStaff(problemService.createManualProblem(request));
     }
 
     @PostMapping("/{id}/verify")

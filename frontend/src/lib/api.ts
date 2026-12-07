@@ -440,7 +440,19 @@ export interface BackendProblem {
   referenceSolution?: string | null;
 }
 
+export interface ProblemWritePayload {
+  statement: string;
+  topic?: string | null;
+  level?: string | null;
+  languageId?: number;
+  referenceSolution?: string | null;
+  testCases: { input: string; expectedOutput: string }[];
+}
+
 export const problemsApi = {
+  // Admin/Giảng viên: thêm bài tập tay -> backend lưu DRAFT chờ duyệt
+  create: (data: ProblemWritePayload) =>
+    apiFetch<BackendProblem>('/api/problems', { method: 'POST', body: JSON.stringify(data) }),
   // Admin: lấy tất cả problems (bao gồm draft)
   listAll: () => apiFetch<BackendProblem[]>('/api/problems/manage'),
   // Lấy problems đã publish

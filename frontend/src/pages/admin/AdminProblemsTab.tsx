@@ -36,6 +36,8 @@ import { normalizeDifficulty } from '@/lib/difficulty';
 import { AdminGeneratorModal } from './AdminGeneratorModal';
 import { SearchableSelect, type SelectOption } from '@/components/SearchableSelect';
 import { Pagination } from '@/components/Pagination';
+import { problemsApi } from '@/lib/api';
+import { LANGUAGE_IDS, toPracticeProblem, type CodeLanguage } from '@/lib/problemsApi';
 
 const TOPIC_ICON_MAP: Record<string, LucideIcon> = {
   Array: ListOrdered,
@@ -130,6 +132,34 @@ export interface ProblemFormValues {
   constraints: string;
 }
 
+/** Form "Them bai moi" — day du field luu xuong backend (statement + test cases + loi giai mau). */
+interface AddManualFormValues {
+  title: string;
+  topic: string;
+  difficulty: SkillLevel;
+  description: string;
+  constraints: string;
+  language: CodeLanguage;
+  referenceSolution: string;
+  testCases: { input: string; expectedOutput: string }[];
+}
+
+const EMPTY_ADD_FORM: AddManualFormValues = {
+  title: '',
+  topic: TOPICS[0],
+  difficulty: 'basic',
+  description: '',
+  constraints: '1 ≤ N ≤ 10⁵',
+  language: 'java',
+  referenceSolution: '',
+  testCases: [{ input: '', expectedOutput: '' }],
+};
+
+const LANGUAGE_OPTIONS: SelectOption[] = [
+  { value: 'java', label: 'Java' },
+  { value: 'python', label: 'Python' },
+];
+
 interface AdminProblemsTabProps {
   problems: PracticeProblem[];
   onAddProblem: (newProb?: PracticeProblem) => void;
@@ -183,15 +213,9 @@ export function AdminProblemsTab({
     outputExample: '',
     constraints: '1 ≤ N ≤ 10⁵',
   });
-  const [addFormData, setAddFormData] = useState<ProblemFormValues>({
-    title: '',
-    topic: TOPICS[0],
-    difficulty: 'basic',
-    description: '',
-    inputExample: 'nums = [2, 7, 11, 15], target = 9',
-    outputExample: '[0, 1]',
-    constraints: '1 ≤ N ≤ 10⁵',
-  });
+  const [addFormData, setAddFormData] = useState<AddManualFormValues>(EMPTY_ADD_FORM);
+  const [isSavingAdd, setIsSavingAdd] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   // Check if a problem is verified (Manual is default verified true, AI follows verifiedMap or prob.isVerified)
   const isProblemVerified = (prob: PracticeProblem) => {
@@ -354,53 +378,51 @@ export function AdminProblemsTab({
     setEditingProblem(null);
   };
 
-  // Submit Add Manual Problem Form
-  const handleSaveAdd = (e: React.FormEvent) => {
+  // Submit Add Manual Problem Form — goi API that, backend luu DRAFT cho duyet
+  const handleSaveAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const inputEx = addFormData.inputExample.trim() || 'nums = [1, 2, 3]';
-    const outputEx = addFormData.outputExample.trim() || '6';
+    setAddError(null);
 
-    const newProb: PracticeProblem = {
-      id: `manual-${Date.now()}`,
-      title: addFormData.title.trim() || 'Bài tập thực hành mới',
-      topic: addFormData.topic || TOPICS[0],
-      difficulty: addFormData.difficulty || 'basic',
-      description: addFormData.description.trim() || 'Mô tả bài tập thực hành',
-      examples: [
-        {
-          input: inputEx,
-          output: outputEx,
-          explanation: 'Ví dụ mẫu tạo bởi giảng viên',
-        },
-      ],
-      starterCode: `class Solution {\n    public int solve(int[] nums) {\n        // Viết mã nguồn Java tại đây\n        return 0;\n    }\n}`,
-      starterCodes: {
-        java: `class Solution {\n    public int solve(int[] nums) {\n        // Viết mã nguồn Java tại đây\n        return 0;\n    }\n}`,
-        python: `class Solution:\n    def solve(self, nums: list[int]) -> int:\n        # Viết mã nguồn Python tại đây\n        return 0`,
-      },
-      language: 'java',
-      constraints: [addFormData.constraints.trim() || '1 ≤ N ≤ 10⁵'],
-      isPublic: true,
-      isAiGenerated: false,
-      isVerified: true,
-      updatedAt: new Date().toISOString().split('T')[0],
-      initialCode: `class Solution {\n    public int solve(int[] nums) {\n        return 0;\n    }\n}`,
-      testCases: [{ input: inputEx, output: outputEx }],
-      tags: [addFormData.topic || TOPICS[0], addFormData.difficulty || 'basic'],
-      author: 'Giảng viên',
-    };
+    const statementLines = [`# ${addFormData.title.trim() || 'Bài tập mới'}`];
+    const description = addFormData.description.trim();
+    if (description) statementLines.push('', description);
+    const constraints = addFormData.constraints.trim();
+    if (constraints) statementLines.push('', 'Ràng buộc:', constraints);
 
-    onAddProblem?.(newProb);
-    setIsAddingModalOpen(false);
-    setAddFormData({
-      title: '',
-      topic: TOPICS[0],
-      difficulty: 'basic',
-      description: '',
-      inputExample: 'nums = [2, 7, 11, 15], target = 9',
-      outputExample: '[0, 1]',
-      constraints: '1 ≤ N ≤ 10⁵',
-    });
+    const testCases = addFormData.testCases
+      .map((tc) => ({ input: tc.input.trim(), expectedOutput: tc.expectedOutput.trim() }))
+      .filter((tc) => tc.input !== '' || tc.expectedOutput !== '');
+
+    if (testCases.length === 0 || testCases.some((tc) => !tc.input || !tc.expectedOutput)) {
+      setAddError('Mỗi test case cần đủ input và expected output (ít nhất 1 test case).');
+      return;
+    }
+
+    try {
+      setIsSavingAdd(true);
+      const created = await problemsApi.create({
+        statement: statementLines.join('\n'),
+        topic: addFormData.topic || TOPICS[0],
+        level: addFormData.difficulty || 'basic',
+        languageId: LANGUAGE_IDS[addFormData.language],
+        referenceSolution: addFormData.referenceSolution.trim() || null,
+        testCases,
+      });
+      onAddProblem?.(toPracticeProblem(created));
+      setIsAddingModalOpen(false);
+      setAddFormData(EMPTY_ADD_FORM);
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'Không tạo được bài tập. Vui lòng thử lại.');
+    } finally {
+      setIsSavingAdd(false);
+    }
+  };
+
+  const updateAddTestCase = (index: number, field: 'input' | 'expectedOutput', value: string) => {
+    setAddFormData((prev) => ({
+      ...prev,
+      testCases: prev.testCases.map((tc, i) => (i === index ? { ...tc, [field]: value } : tc)),
+    }));
   };
 
   return (
@@ -731,7 +753,7 @@ export function AdminProblemsTab({
                 />
               </label>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div className="auth-field">
                   <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Chủ đề / Kiểu bài</span>
                   <SearchableSelect
@@ -751,6 +773,16 @@ export function AdminProblemsTab({
                     showSearch={false}
                   />
                 </div>
+
+                <div className="auth-field">
+                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Ngôn ngữ</span>
+                  <SearchableSelect
+                    options={LANGUAGE_OPTIONS}
+                    value={addFormData.language}
+                    onChange={(val) => setAddFormData({ ...addFormData, language: (val as CodeLanguage) || 'java' })}
+                    showSearch={false}
+                  />
+                </div>
               </div>
 
               <label className="auth-field">
@@ -764,34 +796,78 @@ export function AdminProblemsTab({
                 />
               </label>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <label className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Ví dụ Input</span>
-                  <input
-                    type="text"
-                    className="admin-modal-input"
-                    value={(addFormData as any).inputExample || ''}
-                    onChange={(e) => setAddFormData({ ...addFormData, inputExample: e.target.value } as any)}
-                  />
-                </label>
-
-                <label className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Ví dụ Output</span>
-                  <input
-                    type="text"
-                    className="admin-modal-input"
-                    value={(addFormData as any).outputExample || ''}
-                    onChange={(e) => setAddFormData({ ...addFormData, outputExample: e.target.value } as any)}
-                  />
-                </label>
+              <div className="auth-field">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Test cases (input → expected output)</span>
+                  <button
+                    type="button"
+                    className="dialog-cancel"
+                    style={{ padding: '2px 10px', fontSize: '12px' }}
+                    onClick={() =>
+                      setAddFormData((prev) => ({
+                        ...prev,
+                        testCases: [...prev.testCases, { input: '', expectedOutput: '' }],
+                      }))
+                    }
+                  >
+                    + Thêm test case
+                  </button>
+                </div>
+                {addFormData.testCases.map((tc, idx) => (
+                  <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 32px', gap: '8px', marginBottom: '8px', alignItems: 'start' }}>
+                    <textarea
+                      className="admin-modal-input"
+                      rows={2}
+                      placeholder={`Input #${idx + 1}`}
+                      value={tc.input}
+                      onChange={(e) => updateAddTestCase(idx, 'input', e.target.value)}
+                    />
+                    <textarea
+                      className="admin-modal-input"
+                      rows={2}
+                      placeholder="Expected output"
+                      value={tc.expectedOutput}
+                      onChange={(e) => updateAddTestCase(idx, 'expectedOutput', e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="dialog-close"
+                      style={{ marginTop: '4px' }}
+                      disabled={addFormData.testCases.length <= 1}
+                      onClick={() =>
+                        setAddFormData((prev) => ({
+                          ...prev,
+                          testCases: prev.testCases.filter((_, i) => i !== idx),
+                        }))
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
               </div>
+
+              <label className="auth-field">
+                <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Lời giải mẫu (reference solution)</span>
+                <textarea
+                  className="admin-modal-input"
+                  rows={4}
+                  placeholder="Code mẫu đúng để admin kiểm thử trước khi publish..."
+                  value={addFormData.referenceSolution}
+                  onChange={(e) => setAddFormData({ ...addFormData, referenceSolution: e.target.value })}
+                />
+              </label>
+
+              {addError && (
+                <div style={{ color: '#f87171', fontSize: '13px', fontWeight: 500 }}>{addError}</div>
+              )}
 
               <div className="dialog-actions" style={{ marginTop: '12px' }}>
                 <button type="button" className="dialog-cancel" onClick={() => setIsAddingModalOpen(false)}>
                   Hủy bỏ
                 </button>
-                <button type="submit" className="dialog-confirm" style={{ background: '#4b78f5' }}>
-                  <Plus size={16} /> Tạo bài mới
+                <button type="submit" className="dialog-confirm" style={{ background: '#4b78f5' }} disabled={isSavingAdd}>
+                  <Plus size={16} /> {isSavingAdd ? 'Đang lưu...' : 'Tạo bài mới'}
                 </button>
               </div>
             </form>
@@ -825,7 +901,13 @@ export function AdminProblemsTab({
           >
             <Sparkles size={16} /> Generate đề thi AI
           </button>
-          <button className="assessment-primary" onClick={() => setIsAddingModalOpen(true)}>
+          <button
+            className="assessment-primary"
+            onClick={() => {
+              setAddError(null);
+              setIsAddingModalOpen(true);
+            }}
+          >
             <Plus size={16} /> Thêm bài mới
           </button>
         </div>

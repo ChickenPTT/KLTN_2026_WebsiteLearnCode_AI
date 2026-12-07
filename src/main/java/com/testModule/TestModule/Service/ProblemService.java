@@ -2,8 +2,10 @@ package com.testModule.TestModule.Service;
 
 import com.testModule.TestModule.Model.Problem;
 import com.testModule.TestModule.Model.TestCase;
+import com.testModule.TestModule.Model.TestCaseEntity;
 import com.testModule.TestModule.Model.TestCaseResult;
 import com.testModule.TestModule.Model.VerifyResult;
+import com.testModule.TestModule.dto.ProblemWriteRequest;
 import com.testModule.TestModule.Repository.HistorySubmitRepository;
 import com.testModule.TestModule.Repository.ContestAttemptProblemRepository;
 import com.testModule.TestModule.Repository.ProblemRepository;
@@ -60,6 +62,36 @@ public class ProblemService implements IProblemService {
         return problemRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài tập id: " + id));
 
+    }
+
+    @Override
+    @Transactional
+    public Problem createManualProblem(ProblemWriteRequest request) {
+        if (request == null || request.statement() == null || request.statement().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đề bài không được để trống.");
+        }
+        Problem problem = new Problem();
+        problem.setStatement(request.statement().trim());
+        problem.setTopic(request.topic());
+        problem.setLevel(request.level());
+        problem.setLanguageId(request.languageId() != null ? request.languageId() : 62);
+        problem.setReferenceSolution(request.referenceSolution());
+        // Bai them tay luon la DRAFT, cho admin/giao vien duyet roi moi publish
+        problem.setStatus(Problem.Status.DRAFT);
+        problem.setSourceType(Problem.SourceType.MANUAL);
+        problem.setPurpose(Problem.Purpose.PRACTICE);
+
+        List<TestCaseEntity> testCases = (request.testCases() == null ? List.<ProblemWriteRequest.TestCaseInput>of() : request.testCases())
+                .stream()
+                .filter(tc -> tc != null && tc.input() != null && !tc.input().isBlank()
+                        && tc.expectedOutput() != null && !tc.expectedOutput().isBlank())
+                .map(tc -> new TestCaseEntity(null, tc.input(), tc.expectedOutput(), problem))
+                .collect(Collectors.toList());
+        if (testCases.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần ít nhất 1 test case (input + expected output).");
+        }
+        problem.setTestCases(testCases);
+        return problemRepository.save(problem);
     }
 
     @Override
