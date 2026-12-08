@@ -161,7 +161,7 @@ export function AssessmentPage({
                         title="Bạn đã làm đủ 5 bài trong chủ đề này — năng lực được tính từ kết quả bài làm thực tế."
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px',
-                          fontSize: '11.5px', fontWeight: 600, color: '#f59e0b',
+                          fontSize: '11.5px', fontWeight: 600, color: 'var(--warning)',
                         }}
                       >
                         <Lock size={12} /> Đã tính từ bài làm
@@ -201,7 +201,7 @@ export function AssessmentPage({
             </div>
 
             {lockedTopics.size > 0 && (
-              <p style={{ fontSize: '12.5px', color: '#8b92a6', margin: '4px 0 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: '4px 0 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Lock size={12} /> Chủ đề đã làm đủ 5 bài được tính năng lực từ kết quả bài làm thực tế nên không thể tự đánh giá lại.
               </p>
             )}
@@ -218,7 +218,7 @@ export function AssessmentPage({
 
             {/* Footer actions */}
             <div className="assessment-footer">
-              <p className="assessment-hint" style={saveError ? { color: '#f87171' } : undefined}>
+              <p className="assessment-hint" style={saveError ? { color: 'var(--danger)' } : undefined}>
                 {saveError ? saveError : isLastPage
                   ? allRated
                     ? 'Bạn đã đánh giá đủ tất cả chủ đề!'
