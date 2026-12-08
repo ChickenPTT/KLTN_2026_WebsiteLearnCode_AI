@@ -15233,3 +15233,178 @@ html[data-theme="light"] .league-diff-badge.league-diff-expert {
   }
 }
 
+
+
+
+.light-mode .onboarding-shell,
+html[data-theme="light"] .onboarding-shell {
+  background: var(--bg) !important;
+}
+.light-mode .onboarding-title,
+html[data-theme="light"] .onboarding-title {
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+}
+.light-mode .onboarding-sub,
+html[data-theme="light"] .onboarding-sub {
+  color: #475569 !important;
+}
+.light-mode .onboard-card,
+html[data-theme="light"] .onboard-card {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+.light-mode .onboard-card:hover,
+html[data-theme="light"] .onboard-card:hover {
+  border-color: #4b78f5 !important;
+  background: #f8fafc !important;
+}
+.light-mode .onboard-card-quiz,
+html[data-theme="light"] .onboard-card-quiz {
+  border-color: #e2e8f0 !important;
+}
+.light-mode .onboard-card-body h2,
+html[data-theme="light"] .onboard-card-body h2 {
+  color: #0f172a !important;
+}
+.light-mode .onboard-card-body p,
+html[data-theme="light"] .onboard-card-body p {
+  color: #64748b !important;
+}
+.light-mode .onboard-card-meta li,
+html[data-theme="light"] .onboard-card-meta li {
+  color: #64748b !important;
+}
+.light-mode .onboard-card-arrow,
+html[data-theme="light"] .onboard-card-arrow {
+  color: #94a3b8 !important;
+}
+.light-mode .onboarding-skip-hint,
+html[data-theme="light"] .onboarding-skip-hint {
+  color: #64748b !important;
+}
+
+/* ── Assessment card & self-rating rows ── */
+.light-mode .assessment-card,
+html[data-theme="light"] .assessment-card {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+.light-mode .assessment-intro p,
+html[data-theme="light"] .assessment-intro p {
+  color: #475569 !important;
+}
+.light-mode .assessment-intro strong,
+html[data-theme="light"] .assessment-intro strong {
+  color: #0f172a !important;
+}
+.light-mode .self-rate-row,
+html[data-theme="light"] .self-rate-row {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+.light-mode .self-rate-row:hover,
+html[data-theme="light"] .self-rate-row:hover {
+  border-color: #cbd5e1 !important;
+}
+.light-mode .self-rate-topic,
+html[data-theme="light"] .self-rate-topic {
+  color: #0f172a !important;
+}
+.light-mode .rate-pill,
+html[data-theme="light"] .rate-pill {
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+}
+.light-mode .rate-pill:hover,
+html[data-theme="light"] .rate-pill:hover {
+  border-color: #94a3b8 !important;
+  color: #334155 !important;
+}
+.light-mode .assessment-hint,
+html[data-theme="light"] .assessment-hint {
+  color: #64748b !important;
+}
+.light-mode .assessment-ghost,
+html[data-theme="light"] .assessment-ghost {
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+.light-mode .assessment-ghost:hover:not(:disabled),
+html[data-theme="light"] .assessment-ghost:hover:not(:disabled) {
+  background: #f1f5f9 !important;
+}
+.light-mode .assessment-step-indicator,
+html[data-theme="light"] .assessment-step-indicator {
+  color: #64748b !important;
+}
+.light-mode .assessment-step-indicator span.is-active,
+html[data-theme="light"] .assessment-step-indicator span.is-active {
+  color: #2563eb !important;
+}
+.light-mode .assessment-main .page-title,
+html[data-theme="light"] .assessment-main .page-title {
+  color: #0f172a !important;
+}
+.light-mode .page-dot,
+html[data-theme="light"] .page-dot {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+.light-mode .page-dot.is-done,
+html[data-theme="light"] .page-dot.is-done {
+  background: #93c5fd !important;
+  border-color: #93c5fd !important;
+}
+.light-mode .page-dot.is-active,
+html[data-theme="light"] .page-dot.is-active {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+}
+
+/* ── Quiz page (cung assessment-card) ── */
+.light-mode .quiz-progress-bar,
+html[data-theme="light"] .quiz-progress-bar {
+  background: #e2e8f0 !important;
+}
+.light-mode .quiz-counter,
+html[data-theme="light"] .quiz-counter {
+  color: #64748b !important;
+}
+.light-mode .quiz-topic-tag,
+html[data-theme="light"] .quiz-topic-tag {
+  color: #2563eb !important;
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.25) !important;
+}
+.light-mode .quiz-question,
+html[data-theme="light"] .quiz-question {
+  color: #0f172a !important;
+}
+.light-mode .quiz-choice,
+html[data-theme="light"] .quiz-choice {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #334155 !important;
+}
+.light-mode .quiz-choice:hover,
+html[data-theme="light"] .quiz-choice:hover {
+  border-color: #cbd5e1 !important;
+  background: #f1f5f9 !important;
+}
+.light-mode .quiz-choice.is-selected,
+html[data-theme="light"] .quiz-choice.is-selected {
+  border-color: #4b78f5 !important;
+  background: rgba(75, 120, 245, 0.08) !important;
+}
+.light-mode .quiz-choice-letter,
+html[data-theme="light"] .quiz-choice-letter {
+  background: #e2e8f0 !important;
+  color: #64748b !important;
+}
+.light-mode .quiz-choice.is-selected .quiz-choice-letter,
+html[data-theme="light"] .quiz-choice.is-selected .quiz-choice-letter {
+  background: #4b78f5 !important;
+  color: #ffffff !important;
+}
