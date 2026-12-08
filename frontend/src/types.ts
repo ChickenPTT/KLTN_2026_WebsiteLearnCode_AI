@@ -149,11 +149,11 @@ export const LEVEL_LABELS: Record<SkillLevel, string> = {
 };
 
 export const LEVEL_COLORS: Record<SkillLevel, string> = {
-  beginner: '#7d8599',
-  basic: '#78d39e',
-  intermediate: '#5e8dfa',
-  advanced: '#f5c95d',
-  expert: '#a995ff',
+  beginner: '#64748b',
+  basic: '#22c55e',
+  intermediate: '#3b82f6',
+  advanced: '#f59e0b',
+  expert: '#a855f7',
 };
 
 export const LEVEL_ORDER: SkillLevel[] = ['beginner', 'basic', 'intermediate', 'advanced', 'expert'];

@@ -15408,3 +15408,56 @@ html[data-theme="light"] .quiz-choice.is-selected .quiz-choice-letter {
   background: #4b78f5 !important;
   color: #ffffff !important;
 }
+
+/* ===================================================
+   RESULT PAGE (sau tu danh gia) — LIGHT MODE
+   =================================================== */
+.light-mode .result-shell,
+html[data-theme="light"] .result-shell {
+  background: var(--bg) !important;
+}
+.light-mode .result-title,
+html[data-theme="light"] .result-title {
+  background: linear-gradient(135deg, #92400e 0%, #d97706 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+}
+.light-mode .result-sub,
+html[data-theme="light"] .result-sub {
+  color: #475569 !important;
+}
+.light-mode .result-stat-card,
+html[data-theme="light"] .result-stat-card {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06) !important;
+}
+.light-mode .result-stat-card span,
+html[data-theme="light"] .result-stat-card span {
+  color: #64748b !important;
+}
+.light-mode .result-section-title,
+html[data-theme="light"] .result-section-title {
+  color: #0f172a !important;
+}
+.light-mode .result-bar-label,
+html[data-theme="light"] .result-bar-label {
+  color: #475569 !important;
+}
+.light-mode .result-bar-track,
+html[data-theme="light"] .result-bar-track {
+  background: #e2e8f0 !important;
+}
+.light-mode .result-insight,
+html[data-theme="light"] .result-insight {
+  background: rgba(37, 99, 235, 0.06) !important;
+  border-color: rgba(37, 99, 235, 0.2) !important;
+  color: #1d4ed8 !important;
+}
+.light-mode .result-trophy-wrap,
+html[data-theme="light"] .result-trophy-wrap {
+  background: rgba(217, 119, 6, 0.08) !important;
+  border-color: rgba(217, 119, 6, 0.3) !important;
+  color: #d97706 !important;
+  box-shadow: none !important;
+}
