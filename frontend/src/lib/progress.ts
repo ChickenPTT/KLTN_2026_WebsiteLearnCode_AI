@@ -1,17 +1,4 @@
-/**
- * Tinh tien do hoc tap tu lich su nop bai that (/api/history/me).
- * PHUONG AN 1: Diem theo Muc Do Kho Tuyet doi.
- *
- * - Moi bai co do kho co dinh (Level1..Level5), anh xa sang 5 band nang luc.
- * - Diem 1 bai = accuracy x diem_tran_muc - phat_thu_lai (3d/lan, toi da 15).
- * - Diem quy doi = (diem_bai / diem_tran) x 100 -> thang 0-100 chung.
- * - Diem band = trung binh cac diem quy doi tu bai khac nhau, moi bai lay ket qua tot nhat.
- * - Bo phat AI khoi diem nang luc (van luu de thong ke).
- * - Deadband ±2: chi len band khi >= nguong + 2, chi xuong khi <= nguong - 2.
- * - Cold start: <2 bai -> "Chua du du lieu", 2-4 bai -> "Dang danh gia", >=5 -> binh thuong.
- * - Myen tru: accuracy < 30% o bai kho hon 1+ muc -> bo qua, khong lam giam band.
- * - Band hien tai luu tren backend (/api/auth/me/topic-bands) theo user+topic de co hysteresis.
- */
+
 import type { BackendHistoryItem } from '@/lib/api';
 import { LANGUAGE_LABELS, sameTopic, toScoringLevel } from '@/lib/problemsApi';
 import type { DifficultyLevel, SkillLevel, TopicScore } from '@/types';
@@ -31,7 +18,7 @@ const EVALUATING_MAX = 4;
 
 /**
  * Tu danh gia lam diem khoi dau (prior) khi chua du bai that.
- * w = PRIOR_WEIGHT x max(0, 1 - n / PRIOR_FADE_COUNT); tu n >= 5 bai -> w = 0 (chi con bai that).
+ * w = PRIOR_WEIGHT x max(0, 1 - n / PRIOR_FADE_COUNT); tu 5 bai khac nhau da nop -> w = 0.
  * Diem khoi dau = giua band tuong ung.
  */
 const PRIOR_WEIGHT = 2;
@@ -315,7 +302,7 @@ export function submissionScores(
  * - Cold start: <2 bai -> "Chua du du lieu", 2-4 bai -> "Dang danh gia".
  * - Band hien tai (storedBands, luu tren backend) de co hysteresis. Ham THUAN: khong doc/ghi storage;
  *   band moi tra ve qua TopicSkill.nextBandIndex, noi goi tu quyet dinh co luu hay khong.
- * - selfAssessment (tuy chon): tron diem tu danh gia khi < 5 bai.
+ * - selfAssessment (tuy chon): tron diem tu danh gia khi < 5 bai khac nhau da nop.
  *   nextBandIndex van chi tinh tu bai that (tu danh gia khong anh huong bo loc lan sau).
  * Hoc vien (ProgressPage) va admin (AdminUserDetailModal) goi cung ham voi cung du lieu -> ket qua giong nhau.
  */
@@ -388,6 +375,7 @@ export function topicSkills(
       // Tinh diem band = trung binh cac diem quy doi
       const scores = Array.from(problemMap.values()).map(p => p.bestNormalizedScore);
       const officialProblemCount = scores.length;
+      const submittedProblemCount = new Set(items.map((h) => h.problemId)).size;
 
       let bandScore = 0;
       let bandStatus: TopicSkill['bandStatus'];
@@ -396,7 +384,7 @@ export function topicSkills(
       const selfLevel = selfAssessment.find((s) => sameTopic(s.topic, name))?.level;
       const priorScore = selfLevel ? SELF_LEVEL_PRIOR_SCORE[selfLevel] : undefined;
       const priorWeight =
-        priorScore !== undefined ? PRIOR_WEIGHT * Math.max(0, 1 - officialProblemCount / PRIOR_FADE_COUNT) : 0;
+        priorScore !== undefined ? PRIOR_WEIGHT * Math.max(0, 1 - submittedProblemCount / PRIOR_FADE_COUNT) : 0;
 
       if (priorScore !== undefined && priorWeight > 0) {
         // Tron tu danh gia voi bai that

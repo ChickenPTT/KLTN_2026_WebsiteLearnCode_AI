@@ -6,28 +6,33 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const testFile = path.join(rootDir, 'tests', 'difficulty.test.ts');
+const testFiles = [
+  path.join(rootDir, 'tests', 'difficulty.test.ts'),
+  path.join(rootDir, 'tests', 'progress.test.ts'),
+];
 const tempDir = path.join(rootDir, '.temp-tests');
 
 if (!fs.existsSync(tempDir)) {
   fs.mkdirSync(tempDir, { recursive: true });
 }
 
-const outFile = path.join(tempDir, 'difficulty.test.mjs');
-
 try {
   await esbuild.build({
-    entryPoints: [testFile],
-    outfile: outFile,
+    entryPoints: testFiles,
+    outdir: tempDir,
     bundle: true,
     format: 'esm',
     platform: 'node',
     alias: {
       '@': path.join(rootDir, 'src'),
     },
+    define: {
+      'import.meta.env.VITE_API_BASE_URL': '""',
+    },
   });
 
-  const child = spawn(process.execPath, ['--test', outFile], {
+  const outFiles = testFiles.map((file) => path.join(tempDir, path.basename(file).replace(/\.ts$/, '.js')));
+  const child = spawn(process.execPath, ['--test', ...outFiles], {
     stdio: 'inherit',
     cwd: rootDir,
   });
