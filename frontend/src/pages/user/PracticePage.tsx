@@ -20,6 +20,7 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { isAutoSaveEnabled, loadCode, practiceCodeKey, saveCode } from '@/lib/codeDraft';
+import { disableEditorCopyPaste } from '@/lib/editorGuards';
 import { LEVEL_COLORS, LEVEL_LABELS, type PracticeProblem, type AuthMode } from '@/types';
 import { normalizeDifficulty } from '@/lib/difficulty';
 import { Header } from '@/layout/Header';
@@ -318,16 +319,7 @@ function PracticePage({
   };
 
   const handleEditorMount = (editor: unknown): void => {
-    const ed = editor as {
-      onKeyDown: (cb: (e: { keyCode: number; browserEvent: KeyboardEvent }) => void) => void;
-    };
-    ed.onKeyDown((e) => {
-      const ctrl = e.browserEvent.ctrlKey || e.browserEvent.metaKey;
-      if (ctrl && (e.browserEvent.keyCode === 67 || e.browserEvent.keyCode === 86 || e.browserEvent.keyCode === 88)) {
-        e.browserEvent.preventDefault();
-        e.browserEvent.stopPropagation();
-      }
-    });
+    disableEditorCopyPaste(editor);
   };
 
   const handleNextRandomProblem = () => {
@@ -622,6 +614,7 @@ function PracticePage({
                 cursorBlinking: 'smooth',
                 tabSize: 4,
                 automaticLayout: true,
+                contextmenu: false,
               }}
             />
           </div>

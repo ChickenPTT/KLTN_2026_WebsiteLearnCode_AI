@@ -23,6 +23,7 @@ import {
 } from '@/lib/contestApi';
 import { STARTER_CODE, type CodeLanguage, type TestCaseResult } from '@/lib/problemsApi';
 import { contestCodeKey as codeKey, loadCode, saveCode } from '@/lib/codeDraft';
+import { disableEditorCopyPaste } from '@/lib/editorGuards';
 import { isPreviewMode } from '@/lib/appMode';
 import { Card } from './components/Primitives';
 
@@ -404,6 +405,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
                 language={language}
                 value={code}
                 onChange={handleCodeChange}
+                onMount={(editor) => disableEditorCopyPaste(editor)}
                 theme={editorTheme}
                 options={{
                   fontSize: 14,
@@ -412,6 +414,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
                   padding: { top: 12 },
                   tabSize: 4,
                   automaticLayout: true,
+                  contextmenu: false,
                 }}
               />
             </div>

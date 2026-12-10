@@ -403,7 +403,7 @@ export function FlashcardLibraryPage({
   // ── Ôn luyện tổng hợp (chọn nhiều bộ) ──
   const [multiMode, setMultiMode] = useState(false);
   const [multiIds, setMultiIds] = useState<string[]>([]);
-  const canMulti = !!onGoMatchMulti && completedSets.length >= MIN_MULTI_SETS;
+  const canMulti = !!onGoMatchMulti;
   const multiWordCount = useMemo(
     () => completedSets.filter((s) => multiIds.includes(s.id)).reduce((sum, s) => sum + s.wordCount, 0),
     [completedSets, multiIds],
