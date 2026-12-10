@@ -1,7 +1,5 @@
-// Chặn copy/cut/paste trong Monaco editor (luyện tập + đấu hạng).
-// ĐỂ BẬT LẠI: đổi EDITOR_COPY_PASTE_ENABLED = true, hoặc xóa lời gọi
-// disableEditorCopyPaste(...) trong onMount của PracticePage / ContestPage.
-export const EDITOR_COPY_PASTE_ENABLED = false;
+
+export const EDITOR_COPY_PASTE_ENABLED = true;
 
 export function disableEditorCopyPaste(editor: unknown): void {
   if (EDITOR_COPY_PASTE_ENABLED) return;
