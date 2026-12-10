@@ -4,9 +4,14 @@ import com.testModule.TestModule.Model.HistorySubmit;
 import com.testModule.TestModule.Model.Role;
 import com.testModule.TestModule.Model.User;
 import com.testModule.TestModule.Repository.ContestAttemptRepository;
+import com.testModule.TestModule.Repository.FlashcardStudyProgressRepository;
 import com.testModule.TestModule.Repository.HistorySubmitRepository;
 import com.testModule.TestModule.Repository.PasswordResetTokenRepository;
+import com.testModule.TestModule.Repository.QuizRoundResultRepository;
+import com.testModule.TestModule.Repository.QuizSessionRepository;
+import com.testModule.TestModule.Repository.QuizWrongTermRepository;
 import com.testModule.TestModule.Repository.RefreshTokenRepository;
+import com.testModule.TestModule.Repository.SeasonRegistrationRepository;
 import com.testModule.TestModule.Repository.UserRepository;
 import com.testModule.TestModule.Repository.UserSelfAssessmentRepository;
 import com.testModule.TestModule.Repository.UserTopicBandRepository;
@@ -37,6 +42,11 @@ public class UserManagementService {
     private final ContestAttemptRepository contestAttemptRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final QuizWrongTermRepository quizWrongTermRepository;
+    private final QuizRoundResultRepository quizRoundResultRepository;
+    private final QuizSessionRepository quizSessionRepository;
+    private final SeasonRegistrationRepository seasonRegistrationRepository;
+    private final FlashcardStudyProgressRepository flashcardStudyProgressRepository;
 
     public UserManagementService(
             UserRepository userRepository,
@@ -46,7 +56,12 @@ public class UserManagementService {
             UserTopicBandRepository topicBandRepository,
             ContestAttemptRepository contestAttemptRepository,
             PasswordEncoder passwordEncoder,
-            PasswordResetTokenRepository passwordResetTokenRepository
+            PasswordResetTokenRepository passwordResetTokenRepository,
+            QuizWrongTermRepository quizWrongTermRepository,
+            QuizRoundResultRepository quizRoundResultRepository,
+            QuizSessionRepository quizSessionRepository,
+            SeasonRegistrationRepository seasonRegistrationRepository,
+            FlashcardStudyProgressRepository flashcardStudyProgressRepository
     ) {
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.contestAttemptRepository = contestAttemptRepository;
@@ -56,6 +71,11 @@ public class UserManagementService {
         this.selfAssessmentRepository = selfAssessmentRepository;
         this.topicBandRepository = topicBandRepository;
         this.passwordEncoder = passwordEncoder;
+        this.quizWrongTermRepository = quizWrongTermRepository;
+        this.quizRoundResultRepository = quizRoundResultRepository;
+        this.quizSessionRepository = quizSessionRepository;
+        this.seasonRegistrationRepository = seasonRegistrationRepository;
+        this.flashcardStudyProgressRepository = flashcardStudyProgressRepository;
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +169,13 @@ public class UserManagementService {
         passwordResetTokenRepository.deleteByUserId(id);
         selfAssessmentRepository.deleteByUserId(id);
         topicBandRepository.deleteByUserId(id);
-        // Xoa luot thi (cascade xoa ca tung bai trong luot)
+        flashcardStudyProgressRepository.deleteByUserId(id);
+        // Xóa dữ liệu quiz theo thứ tự khóa ngoại: thuật ngữ sai -> kết quả vòng -> phiên.
+        quizWrongTermRepository.deleteByUserId(id);
+        quizRoundResultRepository.deleteByUserId(id);
+        quizSessionRepository.deleteByUserId(id);
+        seasonRegistrationRepository.deleteByUserId(id);
+        // Xóa lượt thi (cascade xóa các bài trong lượt).
         contestAttemptRepository.deleteAll(contestAttemptRepository.findByUserId(id));
         contestAttemptRepository.flush();
         userRepository.deleteById(id);

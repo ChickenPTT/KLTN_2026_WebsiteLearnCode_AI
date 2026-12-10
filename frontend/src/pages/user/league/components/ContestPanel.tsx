@@ -68,8 +68,8 @@ export function ContestPanel({
         <h3 className="league-card-title text-base font-bold text-slate-900">Luật thi</h3>
         <ul className="mt-4 space-y-3">
           {rules.map((r) => (
-            <li key={r.text} className="flex items-start gap-3 text-sm text-slate-600">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-violet-100 text-violet-600">
+            <li key={r.text} className="contest-rule-item flex items-start gap-3 text-sm text-slate-600">
+              <span className="contest-rule-icon grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-violet-100 text-violet-600">
                 <r.icon className="h-4 w-4" />
               </span>
               <span className="pt-1">{r.text}</span>
@@ -85,12 +85,12 @@ export function ContestPanel({
           {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : outOfAttempts ? <Lock className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
           {buttonLabel}
         </button>
-        {note && isLoggedIn && <p className="mt-2 text-center text-xs text-slate-500">{note}</p>}
+        {note && isLoggedIn && <p className="contest-note mt-2 text-center text-xs text-slate-500">{note}</p>}
         {canUnregister && (
           <button
             onClick={onUnregister}
             disabled={starting}
-            className="mt-2 block w-full text-center text-xs font-medium text-slate-500 underline hover:text-red-500 disabled:opacity-50"
+            className="contest-note mt-2 block w-full text-center text-xs font-medium text-slate-500 underline hover:text-red-500 disabled:opacity-50"
           >
             Hủy đăng ký
           </button>
@@ -103,7 +103,7 @@ export function ContestPanel({
           <h3 className="league-card-title text-base font-bold text-slate-900">Các lượt thi của bạn</h3>
         </div>
         {!isLoggedIn || !me || me.attempts.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-slate-400">
+          <p className="contest-empty-text px-6 py-10 text-center text-sm text-slate-400">
             {isLoggedIn ? 'Bạn chưa thi lượt nào trong mùa giải này.' : 'Đăng nhập để xem các lượt thi.'}
           </p>
         ) : (
@@ -122,9 +122,9 @@ export function ContestPanel({
                 return (
                   <tr key={a.id} className={`border-b border-slate-50 last:border-0 ${isBest ? 'is-current-user bg-violet-50/70' : ''}`}>
                     <td className="px-6 py-3 font-semibold text-slate-800">
-                      #{a.attemptNo}
+                      <span className="player-name">#{a.attemptNo}</span>
                       {isBest && (
-                        <span className="ml-2 rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                        <span className="leaderboard-me-badge ml-2 rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                           Tốt nhất
                         </span>
                       )}
@@ -134,11 +134,11 @@ export function ContestPanel({
                       {a.status === 'IN_PROGRESS' ? (
                         <span className="text-amber-600">Đang làm</span>
                       ) : (
-                        `${a.solvedCount}/${season.problemCount}`
+                        <span className="player-completed">{a.solvedCount}/{season.problemCount}</span>
                       )}
                     </td>
                     <td className="px-6 py-3 text-right font-mono text-slate-700">
-                      {a.status === 'IN_PROGRESS' ? '—' : formatClock(a.totalTimeSeconds)}
+                      <span className="player-points">{a.status === 'IN_PROGRESS' ? '—' : formatClock(a.totalTimeSeconds)}</span>
                     </td>
                   </tr>
                 );

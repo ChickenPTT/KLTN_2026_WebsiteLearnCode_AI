@@ -15461,3 +15461,18 @@ html[data-theme="light"] .result-trophy-wrap {
   color: #d97706 !important;
   box-shadow: none !important;
 }
+
+/* Rate pill active — dam hon (AssessmentPage); inline style trong tsx la fallback */
+.rate-pill.is-active {
+  border-width: 2px !important;
+  font-weight: 700 !important;
+  border-color: var(--pill-color, #4b78f5) !important;
+  color: var(--pill-color, #4b78f5) !important;
+  background: color-mix(in srgb, var(--pill-color, #4b78f5) 24%, transparent) !important;
+}
+/* Tren nen sang can chu dam hon nua de tuong phan ro */
+.light-mode .rate-pill.is-active,
+html[data-theme="light"] .rate-pill.is-active {
+  color: color-mix(in srgb, var(--pill-color, #4b78f5) 62%, #000) !important;
+  border-color: color-mix(in srgb, var(--pill-color, #4b78f5) 80%, #000) !important;
+}

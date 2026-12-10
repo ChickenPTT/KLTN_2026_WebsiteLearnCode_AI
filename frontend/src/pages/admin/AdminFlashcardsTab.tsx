@@ -85,7 +85,7 @@ function backendDeckToAdminSet(deck: BackendFlashcardDeck, index: number): Admin
     id: String(deck.id),
     backendId: deck.id,
     title: deck.name,
-    subtitle: deck.description ?? 'Bộ flashcard',
+    subtitle: deck.description ?? '',
     wordCount: deck.terms?.length ?? 0,
     viewCount: deck.viewCount ?? 0,
     authorName: deck.authorName ?? 'Hệ thống',
@@ -304,7 +304,7 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
       } else if (editingSet) {
         const updated = await flashcardApi.bulkUpdate(editingSet.backendId, {
           name: formTitle.trim(),
-          description: formSubtitle.trim() || undefined,
+          description: formSubtitle.trim(),
           authorName,
           authorRole,
           isPublic: formIsPublic,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
   BrainCircuit,
@@ -174,16 +174,20 @@ export function AssessmentPage({
                         key={level}
                         disabled={locked}
                         className={`rate-pill ${ratings[topic] === level ? 'is-active' : ''}`}
-                        style={{
-                          ...(ratings[topic] === level
-                            ? {
-                                borderColor: LEVEL_COLORS[level],
-                                color: LEVEL_COLORS[level],
-                                background: `${LEVEL_COLORS[level]}14`,
-                              }
-                            : {}),
-                          ...(locked ? { cursor: 'not-allowed' } : {}),
-                        }}
+                        style={
+                          {
+                            // --pill-color cho CSS .rate-pill.is-active (color-mix); gia tri inline la fallback
+                            '--pill-color': LEVEL_COLORS[level],
+                            ...(ratings[topic] === level
+                              ? {
+                                  borderColor: LEVEL_COLORS[level],
+                                  color: LEVEL_COLORS[level],
+                                  background: `${LEVEL_COLORS[level]}33`,
+                                }
+                              : {}),
+                            ...(locked ? { cursor: 'not-allowed' } : {}),
+                          } as CSSProperties
+                        }
                         onClick={() => handleSelect(topic, level)}
                       >
                         {ratings[topic] === level ? (

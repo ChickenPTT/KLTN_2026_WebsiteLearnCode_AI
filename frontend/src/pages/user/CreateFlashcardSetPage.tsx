@@ -279,7 +279,7 @@ export function CreateFlashcardSetPage({
       if (isEditing && editSetId) {
         // CHẾ ĐỘ CHỈNH SỬA: Cập nhật deck + terms
         const backendId = Number(editSetId);
-        await flashcardApi.updateDeck(backendId, title.trim(), description.trim() || undefined);
+        await flashcardApi.updateDeck(backendId, title.trim(), description.trim());
 
         // Xóa terms cũ rồi thêm lại
         const deck = await flashcardApi.getDeck(backendId);

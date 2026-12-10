@@ -123,7 +123,7 @@ public class FlashcardService {
             deck.setName(name.trim());
         }
         if (description != null) {
-            deck.setDescription(description);
+            deck.setDescription(normalizeDescription(description));
         }
         return deckRepository.save(deck);
     }
@@ -234,7 +234,7 @@ public class FlashcardService {
             deck.setName(request.name().trim());
         }
         if (request.description() != null) {
-            deck.setDescription(request.description());
+            deck.setDescription(normalizeDescription(request.description()));
         }
         if (request.authorName() != null) {
             deck.setAuthorName(request.authorName());
@@ -261,6 +261,11 @@ public class FlashcardService {
         }
 
         return deckRepository.save(deck);
+    }
+
+    private static String normalizeDescription(String description) {
+        String normalized = description.trim();
+        return normalized.isEmpty() ? null : normalized;
     }
 
     // ── Admin: Toggle public status ──

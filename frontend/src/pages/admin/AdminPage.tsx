@@ -376,24 +376,18 @@ export function AdminPage({
   };
 
   const handleDeleteUser = async (id: string) => {
-    const targetUser = users.find((u) => u.id === id);
     const backendId = Number(id);
     try {
       await adminApi.deleteUser(backendId);
-      // Refresh users list from API
-      await refreshUsers();
-      // Refresh audit logs from API
-      await refreshAuditLogs();
-      if (selectedUser?.id === id) {
-        setSelectedUser(null);
-      }
-    } catch {
-      // Fallback: cập nhật local
-      setUsers((prev) => prev.filter((u) => u.id !== id));
-      if (selectedUser?.id === id) {
-        setSelectedUser(null);
-      }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Lỗi không xác định';
+      window.alert(`Không thể xóa tài khoản người dùng.\nLý do: ${reason}`);
+      return;
     }
+
+    setUsers((prev) => prev.filter((u) => u.id !== id));
+    if (selectedUser?.id === id) setSelectedUser(null);
+    await Promise.allSettled([refreshUsers(), refreshAuditLogs()]);
   };
 
   const handleAddUser = async (newUserData: { name: string; email: string; role: 'student' | 'teacher' | 'admin' }) => {
