@@ -26,7 +26,7 @@ import {
   type AdminFlashcardStats,
   type TermRequest,
 } from '@/lib/api';
-import type { CardIcon } from '@/data/flashcardMockData';
+import type { CardIcon } from '@/types';
 import type { FlashcardItem } from '@/types';
 
 const ICON_MAP: Record<CardIcon, React.ElementType> = {

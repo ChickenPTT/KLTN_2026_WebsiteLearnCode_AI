@@ -24,7 +24,6 @@ import {
 import { STARTER_CODE, type CodeLanguage, type TestCaseResult } from '@/lib/problemsApi';
 import { contestCodeKey as codeKey, loadCode, saveCode } from '@/lib/codeDraft';
 import { disableEditorCopyPaste } from '@/lib/editorGuards';
-import { isPreviewMode } from '@/lib/appMode';
 import { Card } from './components/Primitives';
 
 interface ContestPageProps {
@@ -306,11 +305,6 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
         </div>
         {slotBar}
         <div className="flex items-center gap-3">
-          {isPreviewMode && (
-            <span className="rounded-md bg-violet-100 px-2 py-1 text-xs font-semibold text-violet-700">
-              Preview (Mô phỏng)
-            </span>
-          )}
           <span
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-sm font-bold ${
               lowTime ? 'bg-red-100 text-red-600' : 'bg-violet-100 text-violet-700'

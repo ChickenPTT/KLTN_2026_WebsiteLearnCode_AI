@@ -9,6 +9,7 @@ import java.util.List;
 
 public record ProblemView(
         Long id,
+        String title,
         String statement,
         String topic,
         String level,
@@ -48,6 +49,7 @@ public record ProblemView(
         }
         return new ProblemView(
                 p.getId(),
+                p.getDisplayTitle(),
                 p.getStatement(),
                 p.getTopic(),
                 p.getLevel(),

@@ -23,7 +23,7 @@ import {
   flashcardApi,
   type BackendFlashcardDeck,
 } from '@/lib/api';
-import type { CardIcon } from '@/data/flashcardMockData';
+import type { CardIcon } from '@/types';
 
 /** Bridge type: backend deck + UI-only fields */
 interface FlashcardDisplaySet {

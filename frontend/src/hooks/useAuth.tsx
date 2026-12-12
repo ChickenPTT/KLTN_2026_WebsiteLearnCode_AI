@@ -1,7 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { MOCK_USERS, type MockUser, type UserRole } from '@/data/mockAuth';
-import { isPreviewMode } from '@/lib/appMode';
-import { switchPreviewRole } from '@/lib/previewMockApi';
 import {
   ApiError,
   BackendUnavailableError,
@@ -14,34 +11,33 @@ import {
   type AuthResponse,
   type BackendUser,
 } from '@/lib/api';
-import type { SkillLevel, TopicScore } from '@/types';
+import type { SkillLevel, TopicScore, UserRole } from '@/types';
 import { clearLegacyBands, readLegacyBands, type TopicBands } from '@/lib/progress';
 
 const SKILL_LEVELS: SkillLevel[] = ['beginner', 'basic', 'intermediate', 'advanced', 'expert'];
 
 function toTopicScores(items: { topic: string; level: string }[]): TopicScore[] {
   return items
-    .map((i) => ({ topic: i.topic, level: (i.level ?? '').toLowerCase() as SkillLevel }))
-    .filter((s) => SKILL_LEVELS.includes(s.level));
+    .map((item) => ({ topic: item.topic, level: (item.level ?? '').toLowerCase() as SkillLevel }))
+    .filter((score) => SKILL_LEVELS.includes(score.level));
 }
-
-const mockSelfAssessmentKey = (userId: string) => `mock_self_assessment_${userId}`;
-const mockTopicBandsKey = (userId: string) => `mock_topic_bands_${userId}`;
 
 function toTopicBands(items: { topic: string; bandIndex: number }[]): TopicBands {
   const result: TopicBands = {};
-  items.forEach((i) => {
-    if (i && typeof i.topic === 'string' && Number.isInteger(i.bandIndex)) result[i.topic] = i.bandIndex;
+  items.forEach((item) => {
+    if (item && typeof item.topic === 'string' && Number.isInteger(item.bandIndex)) {
+      result[item.topic] = item.bandIndex;
+    }
   });
   return result;
 }
 
-
-const AUTH_MODE_ENV = import.meta.env.VITE_AUTH_MODE ?? (import.meta.env.PROD ? 'api' : 'auto');
-const MOCK_AUTH_KEY = 'mock_auth_user';
-const MOCK_USERS_KEY = 'mock_users';
-
-type Backend = 'api' | 'mock';
+function toErrorMessage(error: unknown, defaultMessage: string): string {
+  if (error instanceof ApiError || error instanceof BackendUnavailableError) {
+    return error.message;
+  }
+  return defaultMessage;
+}
 
 export interface AuthUser {
   id: string;
@@ -63,12 +59,6 @@ interface AuthContextValue {
   initializing: boolean;
   loading: boolean;
   error: string | null;
-  /** Dang dung backend that hay mock (de hien canh bao tren UI neu can) */
-  backend: Backend;
-  /** true khi dang chay Frontend Preview Mode (VITE_APP_MODE=preview) */
-  isPreviewMode: boolean;
-  /** Chuyen nhanh tai khoan Preview (chi hoat dong trong Preview Mode) */
-  switchPreviewAccount: (role: UserRole | null) => AuthResult;
   login: (email: string, password: string) => Promise<AuthResult>;
   signup: (name: string, email: string, password: string, code?: string) => Promise<AuthResult>;
   /** Gui ma xac nhan dang ky. Tra ve null neu loi (loi nam trong `error`) */
@@ -92,14 +82,14 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function toAuthUser(u: BackendUser): AuthUser {
-  const role = u.role.toLowerCase() as UserRole;
+function toAuthUser(backendUser: BackendUser): AuthUser {
+  const role = backendUser.role.toLowerCase() as UserRole;
   return {
-    id: String(u.id),
-    name: u.fullName,
-    email: u.email,
+    id: String(backendUser.id),
+    name: backendUser.fullName,
+    email: backendUser.email,
     role,
-    isNewUser: role === 'student' && !u.onboardingCompleted,
+    isNewUser: role === 'student' && !backendUser.onboardingCompleted,
   };
 }
 
@@ -107,155 +97,54 @@ function toResult(user: AuthUser): AuthResult {
   return { success: true, isNewUser: user.isNewUser ?? false, role: user.role };
 }
 
-// ─── Mock store (chi dung khi backend = 'mock') ─────────────────────────────
-function loadMockUsers(): MockUser[] {
-  try {
-    const saved = localStorage.getItem(MOCK_USERS_KEY);
-    if (saved) return JSON.parse(saved);
-  } catch {
-    // ignore
-  }
-  return [...MOCK_USERS];
-}
-
-let mockUsers: MockUser[] = loadMockUsers();
-
-function saveMockUsers() {
-  try {
-    localStorage.setItem(MOCK_USERS_KEY, JSON.stringify(mockUsers));
-  } catch {
-    // ignore
-  }
-}
-
-function loadMockSession(): AuthUser | null {
-  try {
-    const saved = sessionStorage.getItem(MOCK_AUTH_KEY);
-    if (saved) return JSON.parse(saved);
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-function saveMockSession(user: AuthUser | null) {
-  if (user) sessionStorage.setItem(MOCK_AUTH_KEY, JSON.stringify(user));
-  else sessionStorage.removeItem(MOCK_AUTH_KEY);
-}
-
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [backend, setBackend] = useState<Backend>(AUTH_MODE_ENV === 'mock' ? 'mock' : 'api');
 
   const clearError = useCallback(() => setError(null), []);
 
-  const switchToMock = useCallback(() => {
-    if (AUTH_MODE_ENV !== 'auto') return false;
-    console.warn('[auth] Backend chưa chạy — chuyển sang tài khoản mock.');
-    setBackend('mock');
-    return true;
-  }, []);
-
-  // Khoi phuc phien khi mo trang: api -> doi refresh cookie lay access token; mock -> doc sessionStorage
+  // Khoi phuc phien khi mo trang: doi refresh cookie lay access token
   useEffect(() => {
     let cancelled = false;
     setSessionExpiredHandler(() => setUser(null));
 
     (async () => {
-      if (AUTH_MODE_ENV === 'mock') {
-        if (!cancelled) setUser(loadMockSession());
-      } else {
-        try {
-          const session = await refreshSession();
-          if (!cancelled) setUser(session ? toAuthUser(session.user) : null);
-        } catch (e) {
-          if (cancelled) return;
-          if (e instanceof BackendUnavailableError && switchToMock()) {
-            setUser(loadMockSession());
+      try {
+        const session = await refreshSession();
+        if (!cancelled) {
+          if (session) {
+            setUser(toAuthUser(session.user));
           } else {
             setUser(null);
           }
         }
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+        }
       }
-      if (!cancelled) setInitializing(false);
+      if (!cancelled) {
+        setInitializing(false);
+      }
     })();
 
     return () => {
       cancelled = true;
       setSessionExpiredHandler(null);
     };
-  }, [switchToMock]);
+  }, []);
 
   const updateUser = (updatedData: Partial<AuthUser>) => {
-    setUser((prev) => {
-      if (!prev) return null;
-      const updated = { ...prev, ...updatedData };
-      if (backend === 'mock') saveMockSession(updated);
-      return updated;
+    setUser((previousUser) => {
+      if (!previousUser) {
+        return null;
+      }
+      return { ...previousUser, ...updatedData };
     });
   };
 
-  // ─── MOCK ─────────────────────────────────────────────────────────────────
-  const mockLogin = async (email: string, password: string): Promise<AuthResult> => {
-    await delay(400);
-    const found = mockUsers.find(
-      (u) => u.email === email.trim().toLowerCase() && u.password === password,
-    );
-    if (!found) {
-      setError('Email hoặc mật khẩu không đúng.');
-      return { success: false };
-    }
-    const authUser: AuthUser = {
-      id: found.id,
-      name: found.name,
-      email: found.email,
-      role: found.role,
-      isNewUser: found.isNewUser ?? false,
-    };
-    setUser(authUser);
-    saveMockSession(authUser);
-    return toResult(authUser);
-  };
-
-  const mockSignup = async (name: string, email: string, password: string): Promise<AuthResult> => {
-    await delay(400);
-    const normalized = email.trim().toLowerCase();
-    if (mockUsers.some((u) => u.email === normalized)) {
-      setError('Email đã được đăng ký.');
-      return { success: false };
-    }
-    if (password.length < 8) {
-      setError('Mật khẩu phải từ 8 đến 32 ký tự.');
-      return { success: false };
-    }
-    const newUser: MockUser = {
-      id: `mock-${Date.now()}`,
-      name: name.trim(),
-      email: normalized,
-      password,
-      role: 'student',
-      isNewUser: true,
-    };
-    mockUsers = [...mockUsers, newUser];
-    saveMockUsers();
-    const authUser: AuthUser = {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      role: 'student',
-      isNewUser: true,
-    };
-    setUser(authUser);
-    saveMockSession(authUser);
-    return toResult(authUser);
-  };
-
-  // ─── API ──────────────────────────────────────────────────────────────────
   const applySession = (session: AuthResponse): AuthResult => {
     setAccessToken(session.accessToken);
     const authUser = toAuthUser(session.user);
@@ -263,202 +152,128 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return toResult(authUser);
   };
 
-  /** Chay thao tac api; neu backend tat (va dang o che do auto) thi chay ban mock. */
-  const run = async (
-    apiCall: () => Promise<AuthResponse>,
-    mockCall: () => Promise<AuthResult>,
-  ): Promise<AuthResult> => {
+  const runAuthRequest = async (apiCall: () => Promise<AuthResponse>): Promise<AuthResult> => {
     setLoading(true);
     setError(null);
     try {
-      if (backend === 'mock') return await mockCall();
-      try {
-        return applySession(await apiCall());
-      } catch (e) {
-        if (e instanceof BackendUnavailableError && switchToMock()) return await mockCall();
-        throw e;
-      }
-    } catch (e) {
-      setError(e instanceof ApiError || e instanceof BackendUnavailableError ? e.message : 'Đã có lỗi xảy ra.');
+      const session = await apiCall();
+      return applySession(session);
+    } catch (requestError) {
+      setError(toErrorMessage(requestError, 'Đã có lỗi xảy ra.'));
       return { success: false };
     } finally {
       setLoading(false);
     }
   };
 
-  const login = (email: string, password: string) =>
-    run(
-      () => authApi.login(email, password),
-      () => mockLogin(email, password),
-    );
+  const login = (email: string, password: string) => {
+    return runAuthRequest(() => authApi.login(email, password));
+  };
 
-  const signup = (name: string, email: string, password: string, code?: string) =>
-    run(
-      () => authApi.register(name, email, password, code),
-      () => mockSignup(name, email, password),
-    );
+  const signup = (name: string, email: string, password: string, code?: string) => {
+    return runAuthRequest(() => authApi.register(name, email, password, code));
+  };
 
   const requestSignupCode = async (email: string) => {
-    if (backend === 'mock') return { required: false, resendAfterSeconds: 0 };
     setLoading(true);
     setError(null);
     try {
       return await authApi.sendRegisterCode(email);
-    } catch (e) {
-      // Backend tat -> chuyen mock, dang ky khong can ma
-      if (e instanceof BackendUnavailableError && switchToMock()) return { required: false, resendAfterSeconds: 0 };
-      setError(e instanceof ApiError || e instanceof BackendUnavailableError ? e.message : 'Không gửi được mã xác nhận.');
+    } catch (requestError) {
+      setError(toErrorMessage(requestError, 'Không gửi được mã xác nhận.'));
       return null;
     } finally {
       setLoading(false);
     }
   };
 
-  // Google chi dung duoc khi co backend that (backend kiem tra token cua Google)
-  const loginWithGoogle = (credential: string) =>
-    run(
-      () => authApi.google(credential),
-      async () => {
-        setError('Đăng nhập Google cần kết nối máy chủ. Vui lòng thử lại sau.');
-        return { success: false };
-      },
-    );
+  const loginWithGoogle = (credential: string) => {
+    return runAuthRequest(() => authApi.google(credential));
+  };
 
   const logout = async () => {
     // Xoa state client truoc (dong bo) de man hinh dieu huong ngay khong bi "nhay" ve trang cua user cu
     setAccessToken(null);
-    saveMockSession(null);
     setUser(null);
-    if (backend === 'api') {
-      try {
-        await authApi.logout(); // thu hoi refresh token + xoa cookie
-      } catch {
-        // backend loi van coi nhu da dang xuat phia client
-      }
+    try {
+      await authApi.logout(); // thu hoi refresh token + xoa cookie
+    } catch {
+      // backend loi van coi nhu da dang xuat phia client
     }
   };
 
   const completeOnboarding = async () => {
-    if (!user?.isNewUser) return;
-    if (backend === 'api') {
-      try {
-        await authApi.completeOnboarding();
-      } catch {
-        // khong chan UI; lan dang nhap sau se hien onboarding lai
-      }
-    } else {
-      mockUsers = mockUsers.map((u) => (u.id === user.id ? { ...u, isNewUser: false } : u));
-      saveMockUsers();
+    if (!user?.isNewUser) {
+      return;
+    }
+    try {
+      await authApi.completeOnboarding();
+    } catch {
+      // khong chan UI; lan dang nhap sau se hien onboarding lai
     }
     updateUser({ isNewUser: false });
   };
 
   const userId = user?.id;
+
   const getSelfAssessment = useCallback(async (): Promise<TopicScore[]> => {
-    if (!userId) return [];
-    if (backend === 'api') {
-      return toTopicScores(await selfAssessmentApi.get());
-    }
-    try {
-      const saved = localStorage.getItem(mockSelfAssessmentKey(userId));
-      return saved ? toTopicScores(JSON.parse(saved)) : [];
-    } catch {
+    if (!userId) {
       return [];
     }
-  }, [userId, backend]);
+    const items = await selfAssessmentApi.get();
+    return toTopicScores(items);
+  }, [userId]);
 
   const getLockedSelfAssessmentTopics = useCallback(async (): Promise<string[]> => {
-    if (!userId || backend !== 'api') return [];
+    if (!userId) {
+      return [];
+    }
     return selfAssessmentApi.lockedTopics();
-  }, [userId, backend]);
+  }, [userId]);
 
   const saveSelfAssessment = async (scores: TopicScore[]) => {
-    if (!user) throw new Error('Bạn cần đăng nhập để lưu đánh giá.');
-    const items = scores.map((s) => ({ topic: s.topic, level: s.level }));
-    if (backend === 'api') {
-      await selfAssessmentApi.save(items);
-    } else {
-      try {
-        localStorage.setItem(mockSelfAssessmentKey(user.id), JSON.stringify(items));
-      } catch {
-        // ignore
-      }
-      mockUsers = mockUsers.map((u) => (u.id === user.id ? { ...u, isNewUser: false } : u));
-      saveMockUsers();
+    if (!user) {
+      throw new Error('Bạn cần đăng nhập để lưu đánh giá.');
     }
+    const items = scores.map((score) => ({ topic: score.topic, level: score.level }));
+    await selfAssessmentApi.save(items);
     updateUser({ isNewUser: false });
   };
 
   const getTopicBands = useCallback(async (): Promise<TopicBands> => {
-    if (!userId) return {};
-    const legacy = readLegacyBands(userId);
-    const hasLegacy = Object.keys(legacy).length > 0;
-
-    if (backend === 'api') {
-      const remote = toTopicBands(await topicBandsApi.get());
-      if (hasLegacy) {
-        // Chuyen band cu trong localStorage len backend (chi chu de backend chua co)
-        const missing = Object.entries(legacy).filter(([t]) => !Object.keys(remote).some((r) => r.toLowerCase() === t.toLowerCase()));
-        if (missing.length > 0) {
-          await topicBandsApi.save(missing.map(([topic, bandIndex]) => ({ topic, bandIndex })));
-          missing.forEach(([t, b]) => {
-            remote[t] = b;
-          });
-        }
-        clearLegacyBands(userId);
-      }
-      return remote;
-    }
-
-    try {
-      const saved = localStorage.getItem(mockTopicBandsKey(userId));
-      const bands: TopicBands = saved ? JSON.parse(saved) : {};
-      if (hasLegacy) {
-        const merged = { ...legacy, ...bands };
-        localStorage.setItem(mockTopicBandsKey(userId), JSON.stringify(merged));
-        clearLegacyBands(userId);
-        return merged;
-      }
-      return bands;
-    } catch {
+    if (!userId) {
       return {};
     }
-  }, [userId, backend]);
+    const remoteBands = toTopicBands(await topicBandsApi.get());
+
+    const legacyBands = readLegacyBands(userId);
+    const hasLegacyBands = Object.keys(legacyBands).length > 0;
+    if (hasLegacyBands) {
+      // Chuyen band cu trong localStorage len backend (chi chu de backend chua co)
+      const remoteTopics = Object.keys(remoteBands).map((topic) => topic.toLowerCase());
+      const missingEntries = Object.entries(legacyBands).filter(
+        ([topic]) => !remoteTopics.includes(topic.toLowerCase()),
+      );
+      if (missingEntries.length > 0) {
+        await topicBandsApi.save(missingEntries.map(([topic, bandIndex]) => ({ topic, bandIndex })));
+        missingEntries.forEach(([topic, bandIndex]) => {
+          remoteBands[topic] = bandIndex;
+        });
+      }
+      clearLegacyBands(userId);
+    }
+    return remoteBands;
+  }, [userId]);
 
   const saveTopicBands = useCallback(
     async (updates: { topic: string; bandIndex: number }[]) => {
-      if (!userId || updates.length === 0) return;
-      if (backend === 'api') {
-        await topicBandsApi.save(updates);
+      if (!userId || updates.length === 0) {
         return;
       }
-      try {
-        const saved = localStorage.getItem(mockTopicBandsKey(userId));
-        const bands: TopicBands = saved ? JSON.parse(saved) : {};
-        updates.forEach((u) => {
-          bands[u.topic] = u.bandIndex;
-        });
-        localStorage.setItem(mockTopicBandsKey(userId), JSON.stringify(bands));
-      } catch {
-        // ignore
-      }
+      await topicBandsApi.save(updates);
     },
-    [userId, backend],
+    [userId],
   );
-
-  const switchPreviewAccount = useCallback((role: UserRole | null): AuthResult => {
-    if (!isPreviewMode) return { success: false };
-    setError(null);
-    const session = switchPreviewRole(role);
-    setAccessToken(session ? session.accessToken : null);
-    if (!session) {
-      setUser(null);
-      return { success: true };
-    }
-    const authUser = toAuthUser(session.user);
-    setUser(authUser);
-    return toResult(authUser);
-  }, []);
 
   return (
     <AuthContext.Provider
@@ -467,9 +282,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         initializing,
         loading,
         error,
-        backend,
-        isPreviewMode,
-        switchPreviewAccount,
         clearError,
         updateUser,
         login,
@@ -492,14 +304,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 /** Hook dùng trong bất kỳ component nào trong cây */
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
-  return ctx;
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used inside <AuthProvider>');
+  }
+  return context;
 }
 
 /** Trang mac dinh sau khi dang nhap theo vai tro */
 export function homePathFor(user: AuthUser): string {
-  if (user.role === 'admin' || user.role === 'teacher') return '/admin';
-  if (user.isNewUser) return '/onboarding';
+  if (user.role === 'admin' || user.role === 'teacher') {
+    return '/admin';
+  }
+  if (user.isNewUser) {
+    return '/onboarding';
+  }
   return '/topics';
 }

@@ -15,7 +15,7 @@ import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { ForgotPasswordModal } from '@/components/ForgotPasswordModal';
 import { useAuth } from '@/hooks/useAuth';
 import type { AuthMode } from '@/types';
-import type { UserRole } from '@/data/mockAuth';
+import type { UserRole } from '@/types';
 import { publicApi } from '@/lib/api';
 import type { PublicStats } from '@/lib/api';
 interface AuthPageProps {

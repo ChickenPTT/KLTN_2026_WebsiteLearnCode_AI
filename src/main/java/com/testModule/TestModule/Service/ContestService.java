@@ -504,12 +504,17 @@ public class ContestService {
     }
 
     private static CurrentProblem toCurrentProblem(ContestAttemptProblem slot) {
-        Problem p = slot.getProblem();
-        ProblemView view = ProblemView.from(p);
-        String title = view.templateName() != null && !view.templateName().isBlank()
-                ? view.templateName()
-                : "Bài " + (slot.getPosition() + 1);
-        return new CurrentProblem(slot.getPosition(), p.getId(), title, p.getStatement(), p.getTopic(), p.getLevel(),
-                p.getLanguageId(), view.samples(), slot.getOpenedAt());
+        Problem problem = slot.getProblem();
+        ProblemView view = ProblemView.from(problem);
+        return new CurrentProblem(
+                slot.getPosition(),
+                problem.getId(),
+                problem.getDisplayTitle(),
+                problem.getStatement(),
+                problem.getTopic(),
+                problem.getLevel(),
+                problem.getLanguageId(),
+                view.samples(),
+                slot.getOpenedAt());
     }
 }

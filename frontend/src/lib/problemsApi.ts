@@ -25,6 +25,7 @@ export interface ProblemView {
   samples: { input: string; expectedOutput: string }[];
   testCaseCount: number;
   templateName: string | null;
+  title: string;
 }
 
 export interface BackendTopic {
@@ -192,11 +193,13 @@ export function toPracticeProblem(p: ProblemView | AdminProblem): PracticeProble
       : (p.testCases ?? []).slice(0, 1).map((tc) => ({ input: tc.input, expectedOutput: tc.expectedOutput }));
   const lang = languageFromId(p.languageId);
   
-  // Sử dụng templateName nếu có, fallback về titleFromStatement
-  const title = ('templateName' in p && p.templateName) 
-    ? p.templateName 
-    : titleFromStatement(p.statement, p.id);
-  
+  let title: string;
+  if ('title' in p && p.title) {
+    title = p.title;
+  } else {
+    title = titleFromStatement(p.statement, p.id);
+  }
+
   return {
     id: String(p.id),
     title: title,

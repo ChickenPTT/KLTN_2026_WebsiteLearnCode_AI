@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense, type ComponentType } from 'react';
 import type { AuthMode, TopicScore, View } from '@/types';
-import type { UserRole } from '@/data/mockAuth';
+import type { UserRole } from '@/types';
 import type { AdminTab, LeagueSubTab } from '@/pages/admin/admin.types';
 import { useAuth } from '@/hooks/useAuth.tsx';
 import { FullPageLoader } from '@/components/RequireAuth';
@@ -15,9 +15,6 @@ import { isMultiDeck } from '@/lib/flashcardDeckIds';
 import { getCachedPublishedProblems } from '@/hooks/usePublishedProblems';
 import { AccessDeniedPage } from '@/pages/user/AccessDeniedPage';
 import { buildPath, currentPath, parseLegacyHash, parseLocation } from '@/lib/routes';
-import { isPreviewMode } from '@/lib/appMode';
-import { PreviewModeBar } from '@/components/PreviewModeBar';
-import { contestApi } from '@/lib/contestApi';
 
 const VIEW_KEY = 'current_view';
 const CONTEST_ATTEMPT_KEY = 'contest_attempt_id';
@@ -248,16 +245,9 @@ function App() {
       seasonId?: string;
       flashcardSetId?: string;
     },
-    options?: { replace?: boolean; previewRole?: UserRole | null },
+    options?: { replace?: boolean },
   ) => {
-    // Evaluate Route Guard (cho phép PreviewModeBar truyền role mới vừa switch)
-    const userForGuard =
-      options?.previewRole !== undefined
-        ? options.previewRole
-          ? { role: options.previewRole }
-          : null
-        : user;
-    const guard = checkRouteAccess(v, userForGuard);
+    const guard = checkRouteAccess(v, user);
     let effectiveView = v;
     let effectiveAuthMode = params?.authMode ?? authMode;
 
@@ -585,27 +575,6 @@ function App() {
     nav('result');
   };
 
-  // Preview Mode: mở trực tiếp /contest khi chưa có attemptId -> tự tạo lượt mô phỏng
-  useEffect(() => {
-    if (!isPreviewMode || view !== 'contest' || contestAttemptId || !user) return;
-    let cancelled = false;
-    contestApi
-      .start()
-      .then((attempt) => {
-        if (!cancelled) {
-          setContestAttemptId(attempt.id);
-          try {
-            sessionStorage.setItem(CONTEST_ATTEMPT_KEY, String(attempt.id));
-          } catch {
-            // ignore
-          }
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [view, contestAttemptId, user]);
 
   // Đang khôi phục phiên sau F5: trang cần đăng nhập (và trang login) chờ thay vì nháy form đăng nhập
   if (initializing && SESSION_DEPENDENT_VIEWS.includes(view)) {
@@ -1217,21 +1186,7 @@ function App() {
   );
   };
 
-  return (
-    <>
-      {renderView()}
-      {isPreviewMode && (
-        <PreviewModeBar
-          currentView={view}
-          currentAdminTab={adminTab}
-          currentLeagueSub={leagueSubTab}
-          currentSeasonMode={seasonConfigMode}
-          onNavigate={(v, params, previewRole) => nav(v, params, { previewRole })}
-          onGoContest={goContest}
-        />
-      )}
-    </>
-  );
+  return renderView();
 }
 
 /** Hiện "Đang tải..." trong lúc file JS của trang được tải về lần đầu */

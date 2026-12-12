@@ -80,19 +80,8 @@ public class HistoryController {
                 h.getAiSeverity());
     }
 
-//    Ten bai = ten template neu co, khong thi dong dau cua de bai (giong FE titleFromStatement)
-    private static String problemTitle(Problem p) {
-        if (p.getTemplate() != null && p.getTemplate().getName() != null && !p.getTemplate().getName().isBlank()) {
-            return p.getTemplate().getName();
-        }
-        String statement = p.getStatement() == null ? "" : p.getStatement();
-        String firstLine = Arrays.stream(statement.split("\n"))
-                .map(s -> s.replaceAll("^[#*\\->\\s]+|[*`]+", "").trim())
-                .filter(s -> !s.isEmpty())
-                .findFirst()
-                .orElse(null);
-        if (firstLine == null) return "Bài tập #" + p.getId();
-        return firstLine.length() > 80 ? firstLine.substring(0, 77) + "..." : firstLine;
+    private static String problemTitle(Problem problem) {
+        return problem.getDisplayTitle();
     }
 
     private static List<Integer> parseLines(String lines) {

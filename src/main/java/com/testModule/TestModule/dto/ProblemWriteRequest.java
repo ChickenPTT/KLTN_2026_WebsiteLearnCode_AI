@@ -4,6 +4,7 @@ import java.util.List;
 
 /** Body cho POST /api/problems — giang vien/admin them bai luyen tap bang tay. */
 public record ProblemWriteRequest(
+        String title,
         String statement,
         String topic,
         String level,

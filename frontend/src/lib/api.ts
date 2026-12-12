@@ -33,7 +33,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Khong ket noi duoc backend (chua chay / Vite proxy bao loi) -> useAuth fallback sang mock. */
+/** Khong ket noi duoc backend (chua chay / Vite proxy bao loi). */
 export class BackendUnavailableError extends Error {
   constructor() {
     super('Không kết nối được máy chủ.');
@@ -426,6 +426,7 @@ export interface BackendProblemSample {
 
 export interface BackendProblem {
   id: number;
+  title: string;
   statement: string;
   topic: string;
   level: string;
@@ -441,6 +442,7 @@ export interface BackendProblem {
 }
 
 export interface ProblemWritePayload {
+  title?: string | null;
   statement: string;
   topic?: string | null;
   level?: string | null;

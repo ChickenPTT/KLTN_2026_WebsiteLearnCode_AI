@@ -17,6 +17,9 @@ public class Problem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(length = 255)
+    private String title;
+
     @Column(columnDefinition = "TEXT")
     private String statement;
 
@@ -55,6 +58,42 @@ public class Problem {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+
+    public String getDisplayTitle() {
+        if (title != null && !title.isBlank()) {
+            return title.trim();
+        }
+
+        if (template != null && template.getName() != null && !template.getName().isBlank()) {
+            return template.getName().trim() + " #" + id;
+        }
+
+        String firstLineOfStatement = findFirstLineOfStatement();
+        if (firstLineOfStatement == null) {
+            return "Bài tập #" + id;
+        }
+        if (firstLineOfStatement.length() > 80) {
+            return firstLineOfStatement.substring(0, 77) + "...";
+        }
+        return firstLineOfStatement;
+    }
+
+    private String findFirstLineOfStatement() {
+        if (statement == null) {
+            return null;
+        }
+        String[] lines = statement.split("\n");
+        for (String line : lines) {
+            String cleanedLine = line.replaceAll("^[#*\\->\\s]+|[*`]+", "").trim();
+            if (!cleanedLine.isEmpty()) {
+                return cleanedLine;
+            }
+        }
+        return null;
+    }
 
     public String getStatement() { return statement; }
     public void setStatement(String statement) { this.statement = statement; }

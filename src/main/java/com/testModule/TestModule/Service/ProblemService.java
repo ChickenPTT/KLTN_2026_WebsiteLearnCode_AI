@@ -71,6 +71,9 @@ public class ProblemService implements IProblemService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đề bài không được để trống.");
         }
         Problem problem = new Problem();
+        if (request.title() != null && !request.title().isBlank()) {
+            problem.setTitle(request.title().trim());
+        }
         problem.setStatement(request.statement().trim());
         problem.setTopic(request.topic());
         problem.setLevel(request.level());

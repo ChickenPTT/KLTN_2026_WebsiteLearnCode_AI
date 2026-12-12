@@ -5,7 +5,6 @@ import { TOPICS, type SkillLevel, LEVEL_COLORS, LEVEL_LABELS } from '@/types';
 import { normalizeDifficulty } from '@/lib/difficulty';
 import type { GeneratedQuestion } from './admin.types';
 import { templatesApi, type Template as BackendTemplate } from '@/lib/api';
-import { titleFromStatement } from '@/lib/problemsApi';
 
 interface AdminGeneratorTabProps {
   onPublishQuestion?: (q: GeneratedQuestion) => void | Promise<void>;
@@ -79,8 +78,7 @@ export function AdminGeneratorTab({
         const diff: SkillLevel = normalizeDifficulty(problem.level, 'intermediate');
         generatedProblems.push({
           id: String(problem.id),
-          // Cùng quy tắc với danh sách bài tập: tên template, nếu không có thì dòng đầu của đề
-          title: problem.templateName?.trim() || titleFromStatement(problem.statement, problem.id),
+          title: problem.title,
           topic: problem.topic,
           difficulty: diff,
           starterCode: '',

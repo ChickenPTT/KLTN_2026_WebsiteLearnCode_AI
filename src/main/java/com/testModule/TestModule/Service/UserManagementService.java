@@ -250,18 +250,7 @@ public class UserManagementService {
         );
     }
 
-    private static String problemTitle(com.testModule.TestModule.Model.Problem p) {
-        if (p.getTemplate() != null && p.getTemplate().getName() != null && !p.getTemplate().getName().isBlank()) {
-            return p.getTemplate().getName();
-        }
-        String statement = p.getStatement() == null ? "" : p.getStatement();
-        String[] lines = statement.split("\n");
-        for (String line : lines) {
-            String trimmed = line.replaceAll("^[#*\\->\\s]+|[*`]+", "").trim();
-            if (!trimmed.isEmpty()) {
-                return trimmed.length() > 80 ? trimmed.substring(0, 77) + "..." : trimmed;
-            }
-        }
-        return "Bài tập #" + p.getId();
+    private static String problemTitle(com.testModule.TestModule.Model.Problem problem) {
+        return problem.getDisplayTitle();
     }
 }

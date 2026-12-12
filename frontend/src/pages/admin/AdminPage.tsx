@@ -38,7 +38,7 @@ import {
   type BackendProblem,
   type BackendRole,
 } from '@/lib/api';
-import { toDifficultyLevel, titleFromStatement } from '@/lib/problemsApi';
+import { toDifficultyLevel } from '@/lib/problemsApi';
 import { AdminProfileContent } from './AdminProfileContent';
 
 interface AdminPageProps {
@@ -113,8 +113,7 @@ export function AdminPage({
   const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
 
-  // Topics state — fetch from DB, fallback to hardcoded TOPIC_INFOS
-  const [topicsList, setTopicsList] = useState<TopicInfo[]>(TOPIC_INFOS);
+  const [topicsList, setTopicsList] = useState<TopicInfo[]>([]);
 
   // Mapping backend level string to SkillLevel
   const mapLevel = (level: string): SkillLevel => {
@@ -177,8 +176,7 @@ export function AdminPage({
   // Mapping backend Problem to frontend PracticeProblem
   const mapBackendProblem = (p: BackendProblem): PracticeProblem => ({
     id: String(p.id),
-    // Cùng quy tắc với trang học viên (toPracticeProblem): tên template, nếu không có thì dòng đầu của đề
-    title: p.templateName?.trim() || titleFromStatement(p.statement, p.id),
+    title: p.title,
     topic: p.topic,
     difficulty: mapDifficulty(p.level),
     description: p.statement,

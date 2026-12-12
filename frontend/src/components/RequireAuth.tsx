@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { homePathFor, useAuth } from '@/hooks/useAuth';
-import type { UserRole } from '@/data/mockAuth';
+import type { UserRole } from '@/types';
 
 export function FullPageLoader() {
   return (

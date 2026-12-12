@@ -183,6 +183,7 @@ public class AdminContestService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài này chưa có test case.");
         }
         Problem copy = new Problem();
+        copy.setTitle(source.getTitle());
         copy.setStatement(source.getStatement());
         copy.setLanguageId(source.getLanguageId());
         copy.setTopic(source.getTopic());
@@ -271,11 +272,8 @@ public class AdminContestService {
         season.setTimeLimitMinutes(timeLimit);
     }
 
-    private static String titleOf(Problem p) {
-        if (p.getTemplate() != null && p.getTemplate().getName() != null && !p.getTemplate().getName().isBlank()) {
-            return p.getTemplate().getName();
-        }
-        return "Bài #" + p.getId();
+    private static String titleOf(Problem problem) {
+        return problem.getDisplayTitle();
     }
 
     private static AdminPoolProblem toPoolView(Problem p, Integer position) {
