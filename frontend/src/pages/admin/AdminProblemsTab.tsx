@@ -36,8 +36,8 @@ import { normalizeDifficulty } from '@/lib/difficulty';
 import { AdminGeneratorModal } from './AdminGeneratorModal';
 import { SearchableSelect, type SelectOption } from '@/components/SearchableSelect';
 import { Pagination } from '@/components/Pagination';
-import { problemsApi } from '@/lib/api';
-import { LANGUAGE_IDS, toPracticeProblem, type CodeLanguage } from '@/lib/problemsApi';
+import { problemsApi, type BackendProblem, type BackendVerifyResult } from '@/lib/api';
+import { LANGUAGE_IDS, languageFromId, toPracticeProblem, type CodeLanguage } from '@/lib/problemsApi';
 
 const TOPIC_ICON_MAP: Record<string, LucideIcon> = {
   Array: ListOrdered,
@@ -122,17 +122,6 @@ const DIFFICULTY_COLORS: Record<string, { bg: string; color: string; border: str
   'nâng cao': { bg: `${LEVEL_COLORS.expert}1f`, color: LEVEL_COLORS.expert, border: `${LEVEL_COLORS.expert}4d`, label: LEVEL_LABELS.expert },
 };
 
-export interface ProblemFormValues {
-  title: string;
-  topic: string;
-  difficulty: SkillLevel;
-  description: string;
-  inputExample: string;
-  outputExample: string;
-  constraints: string;
-}
-
-/** Form "Them bai moi" — day du field luu xuong backend (statement + test cases + loi giai mau). */
 interface AddManualFormValues {
   title: string;
   topic: string;
@@ -159,6 +148,39 @@ const LANGUAGE_OPTIONS: SelectOption[] = [
   { value: 'java', label: 'Java' },
   { value: 'python', label: 'Python' },
 ];
+
+const CONSTRAINTS_SEPARATOR = '\n\nRàng buộc:\n';
+
+function splitStatement(statement: string): { description: string; constraints: string } {
+  const separatorIndex = statement.lastIndexOf(CONSTRAINTS_SEPARATOR);
+  if (separatorIndex < 0) {
+    return { description: statement, constraints: '' };
+  }
+  const description = statement.substring(0, separatorIndex);
+  const constraints = statement.substring(separatorIndex + CONSTRAINTS_SEPARATOR.length);
+  return { description: description, constraints: constraints };
+}
+
+function toAdminPracticeProblem(backendProblem: BackendProblem): PracticeProblem {
+  const practiceProblem = toPracticeProblem(backendProblem);
+  let referenceSolution: string | undefined = undefined;
+  if (backendProblem.referenceSolution) {
+    referenceSolution = backendProblem.referenceSolution;
+  }
+  const isVerified = backendProblem.sourceType !== 'AI_GENERATED' || backendProblem.status === 'PUBLISHED';
+  return {
+    ...practiceProblem,
+    referenceSolution: referenceSolution,
+    isVerified: isVerified,
+  };
+}
+
+function toErrorMessage(error: unknown, fallbackMessage: string): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return fallbackMessage;
+}
 
 interface AdminProblemsTabProps {
   problems: PracticeProblem[];
@@ -203,19 +225,35 @@ export function AdminProblemsTab({
   // Local verification state map
   const [verifiedMap, setVerifiedMap] = useState<Record<string, boolean>>({});
 
-  // Local state for editing form
-  const [editFormData, setEditFormData] = useState<ProblemFormValues>({
-    title: '',
-    topic: TOPICS[0],
-    difficulty: 'basic',
-    description: '',
-    inputExample: '',
-    outputExample: '',
-    constraints: '1 ≤ N ≤ 10⁵',
-  });
   const [addFormData, setAddFormData] = useState<AddManualFormValues>(EMPTY_ADD_FORM);
   const [isSavingAdd, setIsSavingAdd] = useState(false);
+  const [isLoadingEdit, setIsLoadingEdit] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<BackendVerifyResult | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+
+  let sandboxPassedCount = 0;
+  let sandboxAllPassed = false;
+  if (verifyResult) {
+    sandboxPassedCount = verifyResult.results.filter((testCaseResult) => {
+      return testCaseResult.passed;
+    }).length;
+    sandboxAllPassed = verifyResult.results.length > 0 && sandboxPassedCount === verifyResult.results.length;
+  }
+
+  let formModalTitle = 'Thêm bài tập mới';
+  let formModalSubtitle = 'Bài mới được lưu ở trạng thái Bản nháp và nằm trong tab "Đề cần duyệt" cho tới khi được công khai.';
+  let formSubmitLabel = 'Tạo bài mới';
+  if (editingProblem) {
+    formModalTitle = 'Chỉnh sửa bài tập';
+    formModalSubtitle = 'Thay đổi được lưu thẳng vào hệ thống. Nếu sửa test case hoặc lời giải mẫu, nên chạy kiểm thử lại.';
+    formSubmitLabel = 'Lưu thay đổi';
+  }
+  if (isSavingAdd) {
+    formSubmitLabel = 'Đang lưu...';
+  }
 
   // Check if a problem is verified (Manual is default verified true, AI follows verifiedMap or prob.isVerified)
   const isProblemVerified = (prob: PracticeProblem) => {
@@ -233,20 +271,39 @@ export function AdminProblemsTab({
     return problems.filter((p) => p.isPublic !== false && isProblemVerified(p)).length;
   }, [problems, verifiedMap]);
 
-  const handleToggleVerification = (prob: PracticeProblem) => {
-    // If not verified, open Sandbox test modal first
-    if (!isProblemVerified(prob)) {
-      setTestingProblem(prob);
-    } else {
-      setVerifiedMap((prev) => ({ ...prev, [prob.id]: false }));
+  const runVerification = async (problem: PracticeProblem) => {
+    setIsVerifying(true);
+    setVerifyResult(null);
+    setVerifyError(null);
+    try {
+      const result = await problemsApi.verify(Number(problem.id));
+      setVerifyResult(result);
+    } catch (error) {
+      setVerifyError(toErrorMessage(error, 'Không chạy được kiểm thử. Vui lòng thử lại.'));
+    } finally {
+      setIsVerifying(false);
     }
+  };
+
+  const openSandbox = (problem: PracticeProblem) => {
+    setTestingProblem(problem);
+    void runVerification(problem);
+  };
+
+  const closeSandbox = () => {
+    if (isVerifying) {
+      return;
+    }
+    setTestingProblem(null);
+    setVerifyResult(null);
+    setVerifyError(null);
   };
 
   const handleTogglePublicClick = (prob: PracticeProblem) => {
     const verified = isProblemVerified(prob);
     // If problem is AI generated and NOT verified yet, require Sandbox testing first
     if (prob.isAiGenerated && !verified && prob.isPublic === false) {
-      setTestingProblem(prob);
+      openSandbox(prob);
       return;
     }
     onTogglePublicStatus(prob.id);
@@ -334,95 +391,184 @@ export function AdminProblemsTab({
     setCurrentPage(1);
   };
 
-  // Open Edit Modal
-  const openEditModal = (prob: PracticeProblem) => {
-    setEditingProblem(prob);
-    setEditFormData({
-      title: prob.title,
-      topic: prob.topic,
-      difficulty: prob.difficulty,
-      description: prob.description,
-      inputExample: prob.examples?.[0]?.input || '',
-      outputExample: prob.examples?.[0]?.output || '',
-      constraints: prob.constraints?.[0] || '1 ≤ N ≤ 10⁵',
-    });
-  };
-
-  // Submit Edit Form
-  const handleSaveEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingProblem) return;
-
-    const inputEx = editFormData.inputExample.trim() || editingProblem.examples?.[0]?.input || 'nums = [1, 2, 3]';
-    const outputEx = editFormData.outputExample.trim() || editingProblem.examples?.[0]?.output || '0';
-
-    const updatedProb: PracticeProblem = {
-      ...editingProblem,
-      title: editFormData.title.trim() || editingProblem.title,
-      topic: editFormData.topic || editingProblem.topic,
-      difficulty: editFormData.difficulty || editingProblem.difficulty,
-      description: editFormData.description.trim() || editingProblem.description,
-      examples: [
-        {
-          input: inputEx,
-          output: outputEx,
-          explanation: editingProblem.examples?.[0]?.explanation || 'Đã cập nhật',
-        },
-      ],
-      constraints: [editFormData.constraints.trim() || '1 ≤ N ≤ 10⁵'],
-      testCases: [{ input: inputEx, output: outputEx }],
-      updatedAt: new Date().toISOString().split('T')[0],
-    };
-
-    onEditProblem(updatedProb);
+  const openAddModal = () => {
     setEditingProblem(null);
+    setAddFormData(EMPTY_ADD_FORM);
+    setAddError(null);
+    setIsAddingModalOpen(true);
   };
 
-  // Submit Add Manual Problem Form — goi API that, backend luu DRAFT cho duyet
-  const handleSaveAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const openEditModal = async (problem: PracticeProblem) => {
+    setEditingProblem(problem);
+    setAddFormData(EMPTY_ADD_FORM);
+    setAddError(null);
+    setIsAddingModalOpen(true);
+    setIsLoadingEdit(true);
+    try {
+      const editData = await problemsApi.getForEdit(Number(problem.id));
+      const statementParts = splitStatement(editData.statement ?? '');
+
+      let topic: string = TOPICS[0];
+      if (editData.topic) {
+        topic = editData.topic;
+      }
+
+      let testCases = editData.testCases.map((testCase) => {
+        return { input: testCase.input, expectedOutput: testCase.expectedOutput };
+      });
+      if (testCases.length === 0) {
+        testCases = [{ input: '', expectedOutput: '' }];
+      }
+
+      let referenceSolution = '';
+      if (editData.referenceSolution) {
+        referenceSolution = editData.referenceSolution;
+      }
+
+      setAddFormData({
+        title: editData.title,
+        topic: topic,
+        difficulty: normalizeDifficulty(editData.level, 'basic'),
+        description: statementParts.description,
+        constraints: statementParts.constraints,
+        language: languageFromId(editData.languageId),
+        referenceSolution: referenceSolution,
+        testCases: testCases,
+      });
+    } catch (error) {
+      setAddError(toErrorMessage(error, 'Không tải được dữ liệu bài tập để chỉnh sửa.'));
+    } finally {
+      setIsLoadingEdit(false);
+    }
+  };
+
+  const handleSaveAdd = async (event: React.FormEvent) => {
+    event.preventDefault();
     setAddError(null);
 
-    const statementLines = [`# ${addFormData.title.trim() || 'Bài tập mới'}`];
+    const title = addFormData.title.trim();
+    if (title === '') {
+      setAddError('Vui lòng nhập tên bài tập.');
+      return;
+    }
+
     const description = addFormData.description.trim();
-    if (description) statementLines.push('', description);
+    if (description === '') {
+      setAddError('Vui lòng nhập mô tả đề bài.');
+      return;
+    }
+
+    const statementLines: string[] = [description];
     const constraints = addFormData.constraints.trim();
-    if (constraints) statementLines.push('', 'Ràng buộc:', constraints);
+    if (constraints !== '') {
+      statementLines.push('');
+      statementLines.push('Ràng buộc:');
+      statementLines.push(constraints);
+    }
 
-    const testCases = addFormData.testCases
-      .map((tc) => ({ input: tc.input.trim(), expectedOutput: tc.expectedOutput.trim() }))
-      .filter((tc) => tc.input !== '' || tc.expectedOutput !== '');
+    const filledTestCases = addFormData.testCases
+      .map((testCase) => {
+        return {
+          input: testCase.input.trim(),
+          expectedOutput: testCase.expectedOutput.trim(),
+        };
+      })
+      .filter((testCase) => {
+        return testCase.input !== '' || testCase.expectedOutput !== '';
+      });
 
-    if (testCases.length === 0 || testCases.some((tc) => !tc.input || !tc.expectedOutput)) {
+    const hasIncompleteTestCase = filledTestCases.some((testCase) => {
+      return testCase.input === '' || testCase.expectedOutput === '';
+    });
+
+    if (filledTestCases.length === 0 || hasIncompleteTestCase) {
       setAddError('Mỗi test case cần đủ input và expected output (ít nhất 1 test case).');
       return;
     }
 
+    let referenceSolution: string | null = addFormData.referenceSolution.trim();
+    if (referenceSolution === '') {
+      referenceSolution = null;
+    }
+
+    const payload = {
+      title: title,
+      statement: statementLines.join('\n'),
+      topic: addFormData.topic,
+      level: addFormData.difficulty,
+      languageId: LANGUAGE_IDS[addFormData.language],
+      referenceSolution: referenceSolution,
+      testCases: filledTestCases,
+    };
+
     try {
       setIsSavingAdd(true);
-      const created = await problemsApi.create({
-        statement: statementLines.join('\n'),
-        topic: addFormData.topic || TOPICS[0],
-        level: addFormData.difficulty || 'basic',
-        languageId: LANGUAGE_IDS[addFormData.language],
-        referenceSolution: addFormData.referenceSolution.trim() || null,
-        testCases,
-      });
-      onAddProblem?.(toPracticeProblem(created));
+      if (editingProblem) {
+        const updatedProblem = await problemsApi.update(Number(editingProblem.id), payload);
+        onEditProblem(toAdminPracticeProblem(updatedProblem));
+        setVerifiedMap((previousMap) => {
+          const updatedMap = { ...previousMap };
+          delete updatedMap[editingProblem.id];
+          return updatedMap;
+        });
+        setEditingProblem(null);
+      } else {
+        const createdProblem = await problemsApi.create(payload);
+        onAddProblem(toAdminPracticeProblem(createdProblem));
+        setActiveApprovalTab('pending');
+        setCurrentPage(1);
+      }
       setIsAddingModalOpen(false);
       setAddFormData(EMPTY_ADD_FORM);
-    } catch (err) {
-      setAddError(err instanceof Error ? err.message : 'Không tạo được bài tập. Vui lòng thử lại.');
+    } catch (error) {
+      if (editingProblem) {
+        setAddError(toErrorMessage(error, 'Không lưu được thay đổi. Vui lòng thử lại.'));
+      } else {
+        setAddError(toErrorMessage(error, 'Không tạo được bài tập. Vui lòng thử lại.'));
+      }
     } finally {
       setIsSavingAdd(false);
     }
   };
 
+  const closeAddModal = () => {
+    if (isSavingAdd) {
+      return;
+    }
+    setAddError(null);
+    setIsAddingModalOpen(false);
+    if (editingProblem) {
+      setEditingProblem(null);
+      setAddFormData(EMPTY_ADD_FORM);
+    }
+  };
+
   const updateAddTestCase = (index: number, field: 'input' | 'expectedOutput', value: string) => {
-    setAddFormData((prev) => ({
-      ...prev,
-      testCases: prev.testCases.map((tc, i) => (i === index ? { ...tc, [field]: value } : tc)),
-    }));
+    setAddFormData((previousForm) => {
+      const updatedTestCases = previousForm.testCases.map((testCase, testCaseIndex) => {
+        if (testCaseIndex === index) {
+          return { ...testCase, [field]: value };
+        }
+        return testCase;
+      });
+      return { ...previousForm, testCases: updatedTestCases };
+    });
+  };
+
+  const addTestCaseRow = () => {
+    setAddFormData((previousForm) => {
+      const updatedTestCases = [...previousForm.testCases, { input: '', expectedOutput: '' }];
+      return { ...previousForm, testCases: updatedTestCases };
+    });
+  };
+
+  const removeTestCaseRow = (index: number) => {
+    setAddFormData((previousForm) => {
+      const updatedTestCases = previousForm.testCases.filter((_testCase, testCaseIndex) => {
+        return testCaseIndex !== index;
+      });
+      return { ...previousForm, testCases: updatedTestCases };
+    });
   };
 
   return (
@@ -469,70 +615,135 @@ export function AdminProblemsTab({
         </div>
       )}
 
-      {/* 3. AI Sandbox Test & Verification Modal */}
+      {/* 3. Sandbox Test & Verification Modal */}
       {testingProblem && (
-        <div className="dialog-overlay" onClick={() => setTestingProblem(null)}>
-          <div className="dialog-box" style={{ maxWidth: '620px', textAlign: 'left' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ background: 'rgba(169, 149, 255, 0.15)', color: '#a995ff', padding: '10px', borderRadius: '10px' }}>
+        <div className="dialog-overlay" onClick={closeSandbox}>
+          <div className="dialog-box manual-problem-dialog" onClick={(event) => event.stopPropagation()}>
+            <div className="manual-problem-header">
+              <div className="sandbox-header-info">
+                <div className="sandbox-header-icon">
                   <FlaskConical size={22} />
                 </div>
                 <div>
-                  <h3 className="dialog-title admin-modal-title" style={{ margin: 0, fontSize: '18px' }}>
-                    Chạy Sandbox Kiểm thử AI Test Cases
-                  </h3>
-                  <span className="admin-modal-sub">Biên dịch & Chạy mã nguồn kiểm tra Output mẫu</span>
+                  <h3 className="manual-problem-title">Chạy kiểm thử bằng lời giải mẫu</h3>
+                  <p className="manual-problem-subtitle">
+                    Bài tập: <strong>{testingProblem.title}</strong>
+                  </p>
                 </div>
               </div>
-              <button className="dialog-close" onClick={() => setTestingProblem(null)}>
+              <button
+                type="button"
+                className="manual-problem-close"
+                onClick={closeSandbox}
+                disabled={isVerifying}
+                title="Đóng"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="sandbox-modal-card">
-              <div className="sandbox-card-title">
-                Bài tập: {testingProblem.title}
-              </div>
-              <div className="sandbox-card-desc">
-                {testingProblem.description}
-              </div>
+            <div className="manual-problem-body">
+              {isVerifying && (
+                <div className="sandbox-state-box">
+                  <Clock size={18} /> Đang chạy lời giải mẫu trên toàn bộ test case, vui lòng đợi...
+                </div>
+              )}
 
-              <div className="sandbox-results-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span className="sandbox-status-passed">
-                    <CheckCircle2 size={14} /> SANDBOX RUNNER: 3/3 TEST CASES PASSED
-                  </span>
-                  <span className="sandbox-metrics">Time: 28ms | Memory: 14.2MB</span>
+              {!isVerifying && verifyError && (
+                <div className="manual-problem-error">
+                  <AlertTriangle size={14} /> {verifyError}
                 </div>
-                <div className="sandbox-code-preview">
-                  <div><strong>Input:</strong> {testingProblem.examples?.[0]?.input || 'nums = [3, 8, 12, 5], k = 15'}</div>
-                  <div className="sandbox-output-text"><strong>Actual Output (Verified):</strong> [0, 2]</div>
-                </div>
-              </div>
+              )}
+
+              {!isVerifying && verifyResult && (
+                <>
+                  <div className={`sandbox-summary ${sandboxAllPassed ? 'is-passed' : 'is-failed'}`}>
+                    {sandboxAllPassed ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+                    <span>
+                      Đạt {sandboxPassedCount}/{verifyResult.results.length} test case
+                    </span>
+                  </div>
+
+                  <div className="sandbox-result-list">
+                    {verifyResult.results.map((testCaseResult, index) => (
+                      <div
+                        key={index}
+                        className={`sandbox-result-item ${testCaseResult.passed ? 'is-passed' : 'is-failed'}`}
+                      >
+                        <div className="sandbox-result-head">
+                          <span className="sandbox-result-name">Test case #{index + 1}</span>
+                          <span className="sandbox-result-badge">
+                            {testCaseResult.passed ? 'Đạt' : 'Không đạt'}
+                          </span>
+                          <span className="sandbox-result-metrics">
+                            {testCaseResult.status ?? ''}
+                            {testCaseResult.time ? ` | ${testCaseResult.time}s` : ''}
+                            {testCaseResult.memory ? ` | ${testCaseResult.memory} KB` : ''}
+                          </span>
+                        </div>
+                        <div className="sandbox-result-grid">
+                          <div>
+                            <div className="sandbox-result-label">Input</div>
+                            <pre className="sandbox-result-code">{testCaseResult.input}</pre>
+                          </div>
+                          <div>
+                            <div className="sandbox-result-label">Expected output</div>
+                            <pre className="sandbox-result-code">{testCaseResult.expectedOutput}</pre>
+                          </div>
+                          <div>
+                            <div className="sandbox-result-label">Actual output</div>
+                            <pre className="sandbox-result-code">{testCaseResult.actualOutput ?? ''}</pre>
+                          </div>
+                        </div>
+                        {testCaseResult.errorOutput && (
+                          <pre className="sandbox-result-code sandbox-result-error">{testCaseResult.errorOutput}</pre>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
-            <div className="sandbox-alert-banner">
-              ✓ Đã xác nhận Output kiểm thử chính xác. Khi bấm nút bên dưới, bài tập sẽ được đánh dấu <strong>Đã test AI</strong> và tự động kích hoạt trạng thái <strong>Public</strong>.
-            </div>
-
-            <div className="dialog-actions">
-              <button className="dialog-cancel" onClick={() => setTestingProblem(null)}>
-                Đóng
-              </button>
-              <button
-                className="dialog-confirm"
-                style={{ background: '#4b78f5' }}
-                onClick={() => {
-                  setVerifiedMap((prev) => ({ ...prev, [testingProblem.id]: true }));
-                  if (testingProblem.isPublic === false) {
-                    onTogglePublicStatus(testingProblem.id);
-                  }
-                  setTestingProblem(null);
-                }}
-              >
-                <Check size={16} /> Xác nhận Đã kiểm thử & Setup Public
-              </button>
+            <div className="manual-problem-footer">
+              {!isVerifying && verifyResult && sandboxAllPassed && testingProblem.isPublic === false && (
+                <p className="manual-problem-hint">
+                  Lời giải mẫu đã đạt toàn bộ test case. Bấm nút bên dưới để đánh dấu đã kiểm thử và công khai bài tập.
+                </p>
+              )}
+              <div className="manual-problem-actions">
+                <button
+                  type="button"
+                  className="dialog-cancel"
+                  onClick={closeSandbox}
+                  disabled={isVerifying}
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  className="dialog-cancel"
+                  onClick={() => runVerification(testingProblem)}
+                  disabled={isVerifying}
+                >
+                  <Play size={14} /> Chạy lại
+                </button>
+                <button
+                  type="button"
+                  className="dialog-confirm manual-problem-submit"
+                  disabled={isVerifying || !sandboxAllPassed}
+                  onClick={() => {
+                    setVerifiedMap((previousMap) => ({ ...previousMap, [testingProblem.id]: true }));
+                    if (testingProblem.isPublic === false) {
+                      onTogglePublicStatus(testingProblem.id);
+                    }
+                    closeSandbox();
+                  }}
+                >
+                  <Check size={16} />
+                  {testingProblem.isPublic === false ? 'Xác nhận và công khai' : 'Xác nhận đã kiểm thử'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -634,241 +845,204 @@ export function AdminProblemsTab({
         </div>
       )}
 
-      {/* 5. EDIT PROBLEM MODAL */}
-      {editingProblem && (
-        <div className="dialog-overlay" onClick={() => setEditingProblem(null)}>
-          <div className="dialog-box" style={{ maxWidth: '640px', textAlign: 'left', padding: '28px 32px' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 className="dialog-title" style={{ margin: 0, fontSize: '19px', color: '#f1f5f9' }}>
-                Chỉnh Sửa Bài Tập: {editingProblem.title}
-              </h3>
-              <button className="dialog-close" onClick={() => setEditingProblem(null)}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <label className="auth-field">
-                <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Tên bài tập</span>
-                <input
-                  type="text"
-                  className="admin-modal-input"
-                  value={editFormData.title || ''}
-                  onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })}
-                  required
-                />
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Chủ đề / Kiểu bài</span>
-                  <SearchableSelect
-                    options={TOPICS.map((t) => ({ label: t, value: t }))}
-                    value={editFormData.topic || TOPICS[0]}
-                    onChange={(val) => setEditFormData({ ...editFormData, topic: val })}
-                    showSearch={true}
-                  />
-                </div>
-
-                <div className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Độ khó</span>
-                  <SearchableSelect
-                    options={LEVEL_OPTIONS}
-                    value={editFormData.difficulty || 'basic'}
-                    onChange={(val) => setEditFormData({ ...editFormData, difficulty: (val as SkillLevel) || 'basic' })}
-                    showSearch={false}
-                  />
-                </div>
-              </div>
-
-              <label className="auth-field">
-                <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Mô tả chi tiết bài toán</span>
-                <textarea
-                  className="admin-modal-input"
-                  rows={3}
-                  value={editFormData.description || ''}
-                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
-                  style={{ resize: 'vertical' }}
-                />
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <label className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Ví dụ Input</span>
-                  <input
-                    type="text"
-                    className="admin-modal-input"
-                    value={editFormData.inputExample || ''}
-                    onChange={(e) => setEditFormData({ ...editFormData, inputExample: e.target.value })}
-                  />
-                </label>
-
-                <label className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Ví dụ Output</span>
-                  <input
-                    type="text"
-                    className="admin-modal-input"
-                    value={editFormData.outputExample || ''}
-                    onChange={(e) => setEditFormData({ ...editFormData, outputExample: e.target.value })}
-                  />
-                </label>
-              </div>
-
-              <div className="dialog-actions" style={{ marginTop: '12px' }}>
-                <button type="button" className="dialog-cancel" onClick={() => setEditingProblem(null)}>
-                  Hủy bỏ
-                </button>
-                <button type="submit" className="dialog-confirm" style={{ background: '#4b78f5' }}>
-                  Lưu thay đổi
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* 6. ADD MANUAL PROBLEM MODAL */}
       {isAddingModalOpen && (
-        <div className="dialog-overlay" onClick={() => setIsAddingModalOpen(false)}>
-          <div className="dialog-box" style={{ maxWidth: '640px', textAlign: 'left', padding: '28px 32px' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 className="dialog-title" style={{ margin: 0, fontSize: '19px', color: '#f1f5f9' }}>
-                Thêm Bài Tập Mới (Thêm Tay)
-              </h3>
-              <button className="dialog-close" onClick={() => setIsAddingModalOpen(false)}>
+        <div className="dialog-overlay" onClick={closeAddModal}>
+          <div className="dialog-box manual-problem-dialog" onClick={(event) => event.stopPropagation()}>
+            <div className="manual-problem-header">
+              <div>
+                <h3 className="manual-problem-title">{formModalTitle}</h3>
+                <p className="manual-problem-subtitle">{formModalSubtitle}</p>
+              </div>
+              <button
+                type="button"
+                className="manual-problem-close"
+                onClick={closeAddModal}
+                title="Đóng"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveAdd} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <label className="auth-field">
-                <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Tên bài tập</span>
-                <input
-                  type="text"
-                  className="admin-modal-input"
-                  placeholder="Nhập tên bài tập..."
-                  value={addFormData.title || ''}
-                  onChange={(e) => setAddFormData({ ...addFormData, title: e.target.value })}
-                  required
-                />
-              </label>
+            <form className="manual-problem-form" onSubmit={handleSaveAdd}>
+              <div className="manual-problem-body">
+                {isLoadingEdit && (
+                  <div className="sandbox-state-box">
+                    <Clock size={18} /> Đang tải dữ liệu bài tập...
+                  </div>
+                )}
+                <section className="manual-problem-section">
+                  <h4 className="manual-problem-section-title">Thông tin chung</h4>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-                <div className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Chủ đề / Kiểu bài</span>
-                  <SearchableSelect
-                    options={TOPICS.map((t) => ({ label: t, value: t }))}
-                    value={addFormData.topic || TOPICS[0]}
-                    onChange={(val) => setAddFormData({ ...addFormData, topic: val })}
-                    showSearch={true}
-                  />
-                </div>
+                  <label className="manual-problem-field">
+                    <span className="manual-problem-label">
+                      Tên bài tập <span className="manual-problem-required">*</span>
+                    </span>
+                    <input
+                      type="text"
+                      className="admin-modal-input"
+                      placeholder="Ví dụ: Tìm phần tử lớn thứ hai trong mảng"
+                      maxLength={255}
+                      value={addFormData.title}
+                      onChange={(event) => setAddFormData({ ...addFormData, title: event.target.value })}
+                    />
+                  </label>
 
-                <div className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Độ khó</span>
-                  <SearchableSelect
-                    options={LEVEL_OPTIONS}
-                    value={addFormData.difficulty || 'basic'}
-                    onChange={(val) => setAddFormData({ ...addFormData, difficulty: (val as SkillLevel) || 'basic' })}
-                    showSearch={false}
-                  />
-                </div>
+                  <div className="manual-problem-grid-3">
+                    <div className="manual-problem-field">
+                      <span className="manual-problem-label">Chủ đề / Kiểu bài</span>
+                      <SearchableSelect
+                        options={TOPICS.map((topic) => ({ label: topic, value: topic }))}
+                        value={addFormData.topic}
+                        onChange={(value) => setAddFormData({ ...addFormData, topic: value })}
+                        showSearch={true}
+                      />
+                    </div>
 
-                <div className="auth-field">
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Ngôn ngữ</span>
-                  <SearchableSelect
-                    options={LANGUAGE_OPTIONS}
-                    value={addFormData.language}
-                    onChange={(val) => setAddFormData({ ...addFormData, language: (val as CodeLanguage) || 'java' })}
-                    showSearch={false}
+                    <div className="manual-problem-field">
+                      <span className="manual-problem-label">Độ khó</span>
+                      <SearchableSelect
+                        options={LEVEL_OPTIONS}
+                        value={addFormData.difficulty}
+                        onChange={(value) => setAddFormData({ ...addFormData, difficulty: value as SkillLevel })}
+                        showSearch={false}
+                      />
+                    </div>
+
+                    <div className="manual-problem-field">
+                      <span className="manual-problem-label">Ngôn ngữ lời giải</span>
+                      <SearchableSelect
+                        options={LANGUAGE_OPTIONS}
+                        value={addFormData.language}
+                        onChange={(value) => setAddFormData({ ...addFormData, language: value as CodeLanguage })}
+                        showSearch={false}
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                <section className="manual-problem-section">
+                  <h4 className="manual-problem-section-title">Đề bài</h4>
+
+                  <label className="manual-problem-field">
+                    <span className="manual-problem-label">
+                      Mô tả chi tiết <span className="manual-problem-required">*</span>
+                    </span>
+                    <textarea
+                      className="admin-modal-input manual-problem-textarea"
+                      rows={6}
+                      placeholder="Mô tả yêu cầu bài toán, định dạng input và output..."
+                      value={addFormData.description}
+                      onChange={(event) => setAddFormData({ ...addFormData, description: event.target.value })}
+                    />
+                  </label>
+
+                  <label className="manual-problem-field">
+                    <span className="manual-problem-label">Ràng buộc</span>
+                    <textarea
+                      className="admin-modal-input manual-problem-textarea"
+                      rows={2}
+                      placeholder="Ví dụ: 1 ≤ N ≤ 10⁵"
+                      value={addFormData.constraints}
+                      onChange={(event) => setAddFormData({ ...addFormData, constraints: event.target.value })}
+                    />
+                  </label>
+                </section>
+
+                <section className="manual-problem-section">
+                  <div className="manual-problem-section-head">
+                    <h4 className="manual-problem-section-title">
+                      Test cases <span className="manual-problem-count">{addFormData.testCases.length}</span>
+                    </h4>
+                    <button
+                      type="button"
+                      className="manual-problem-add-row"
+                      onClick={addTestCaseRow}
+                    >
+                      <Plus size={14} /> Thêm test case
+                    </button>
+                  </div>
+                  <p className="manual-problem-hint">
+                    Test case đầu tiên được hiển thị cho học viên làm ví dụ mẫu. Cần ít nhất 1 test case có đủ input và expected output.
+                  </p>
+
+                  <div className="manual-testcase-list">
+                    <div className="manual-testcase-row manual-testcase-head">
+                      <span>#</span>
+                      <span>Input</span>
+                      <span>Expected output</span>
+                      <span />
+                    </div>
+                    {addFormData.testCases.map((testCase, index) => (
+                      <div key={index} className="manual-testcase-row">
+                        <span className="manual-testcase-index">{index + 1}</span>
+                        <textarea
+                          className="admin-modal-input manual-problem-code"
+                          rows={2}
+                          placeholder={`Input #${index + 1}`}
+                          value={testCase.input}
+                          onChange={(event) => updateAddTestCase(index, 'input', event.target.value)}
+                        />
+                        <textarea
+                          className="admin-modal-input manual-problem-code"
+                          rows={2}
+                          placeholder={`Output #${index + 1}`}
+                          value={testCase.expectedOutput}
+                          onChange={(event) => updateAddTestCase(index, 'expectedOutput', event.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="manual-testcase-remove"
+                          disabled={addFormData.testCases.length <= 1}
+                          onClick={() => removeTestCaseRow(index)}
+                          title="Xóa test case"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="manual-problem-section">
+                  <h4 className="manual-problem-section-title">Lời giải mẫu</h4>
+                  <p className="manual-problem-hint">
+                    Không bắt buộc. Lời giải mẫu dùng để chạy kiểm thử các test case trước khi công khai bài.
+                  </p>
+                  <textarea
+                    className="admin-modal-input manual-problem-code"
+                    rows={8}
+                    spellCheck={false}
+                    placeholder="Dán code lời giải đúng (Java hoặc Python theo ngôn ngữ đã chọn)..."
+                    value={addFormData.referenceSolution}
+                    onChange={(event) => setAddFormData({ ...addFormData, referenceSolution: event.target.value })}
                   />
-                </div>
+                </section>
               </div>
 
-              <label className="auth-field">
-                <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Mô tả chi tiết</span>
-                <textarea
-                  className="admin-modal-input"
-                  rows={3}
-                  placeholder="Nhập đề bài & yêu cầu thuật toán..."
-                  value={addFormData.description || ''}
-                  onChange={(e) => setAddFormData({ ...addFormData, description: e.target.value })}
-                />
-              </label>
-
-              <div className="auth-field">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Test cases (input → expected output)</span>
+              <div className="manual-problem-footer">
+                {addError && (
+                  <div className="manual-problem-error">
+                    <AlertTriangle size={14} /> {addError}
+                  </div>
+                )}
+                <div className="manual-problem-actions">
                   <button
                     type="button"
                     className="dialog-cancel"
-                    style={{ padding: '2px 10px', fontSize: '12px' }}
-                    onClick={() =>
-                      setAddFormData((prev) => ({
-                        ...prev,
-                        testCases: [...prev.testCases, { input: '', expectedOutput: '' }],
-                      }))
-                    }
+                    onClick={closeAddModal}
+                    disabled={isSavingAdd}
                   >
-                    + Thêm test case
+                    Hủy bỏ
+                  </button>
+                  <button
+                    type="submit"
+                    className="dialog-confirm manual-problem-submit"
+                    disabled={isSavingAdd || isLoadingEdit}
+                  >
+                    {editingProblem ? <Check size={16} /> : <Plus size={16} />} {formSubmitLabel}
                   </button>
                 </div>
-                {addFormData.testCases.map((tc, idx) => (
-                  <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 32px', gap: '8px', marginBottom: '8px', alignItems: 'start' }}>
-                    <textarea
-                      className="admin-modal-input"
-                      rows={2}
-                      placeholder={`Input #${idx + 1}`}
-                      value={tc.input}
-                      onChange={(e) => updateAddTestCase(idx, 'input', e.target.value)}
-                    />
-                    <textarea
-                      className="admin-modal-input"
-                      rows={2}
-                      placeholder="Expected output"
-                      value={tc.expectedOutput}
-                      onChange={(e) => updateAddTestCase(idx, 'expectedOutput', e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="dialog-close"
-                      style={{ marginTop: '4px' }}
-                      disabled={addFormData.testCases.length <= 1}
-                      onClick={() =>
-                        setAddFormData((prev) => ({
-                          ...prev,
-                          testCases: prev.testCases.filter((_, i) => i !== idx),
-                        }))
-                      }
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <label className="auth-field">
-                <span className="auth-label" style={{ color: '#e2e8f0', fontSize: '13px', fontWeight: 600 }}>Lời giải mẫu (reference solution)</span>
-                <textarea
-                  className="admin-modal-input"
-                  rows={4}
-                  placeholder="Code mẫu đúng để admin kiểm thử trước khi publish..."
-                  value={addFormData.referenceSolution}
-                  onChange={(e) => setAddFormData({ ...addFormData, referenceSolution: e.target.value })}
-                />
-              </label>
-
-              {addError && (
-                <div style={{ color: 'var(--danger)', fontSize: '13px', fontWeight: 500 }}>{addError}</div>
-              )}
-
-              <div className="dialog-actions" style={{ marginTop: '12px' }}>
-                <button type="button" className="dialog-cancel" onClick={() => setIsAddingModalOpen(false)}>
-                  Hủy bỏ
-                </button>
-                <button type="submit" className="dialog-confirm" style={{ background: '#4b78f5' }} disabled={isSavingAdd}>
-                  <Plus size={16} /> {isSavingAdd ? 'Đang lưu...' : 'Tạo bài mới'}
-                </button>
               </div>
             </form>
           </div>
@@ -903,10 +1077,7 @@ export function AdminProblemsTab({
           </button>
           <button
             className="assessment-primary"
-            onClick={() => {
-              setAddError(null);
-              setIsAddingModalOpen(true);
-            }}
+            onClick={openAddModal}
           >
             <Plus size={16} /> Thêm bài mới
           </button>
@@ -1108,8 +1279,8 @@ export function AdminProblemsTab({
                               <button
                                 type="button"
                                 className="icon-action-btn test"
-                                onClick={() => setTestingProblem(prob)}
-                                title="Test thử nghiệm kết quả AI trong Sandbox"
+                                onClick={() => openSandbox(prob)}
+                                title="Chạy kiểm thử bằng lời giải mẫu"
                               >
                                 <Play size={14} />
                               </button>

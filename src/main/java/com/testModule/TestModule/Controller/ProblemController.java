@@ -5,6 +5,7 @@ import com.testModule.TestModule.Model.Role;
 import com.testModule.TestModule.Model.VerifyResult;
 import com.testModule.TestModule.Security.AuthUserDetails;
 import com.testModule.TestModule.Service.ProblemService;
+import com.testModule.TestModule.dto.ProblemEditView;
 import com.testModule.TestModule.dto.ProblemView;
 import com.testModule.TestModule.dto.ProblemWriteRequest;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,18 @@ public class ProblemController {
     @GetMapping("/drafts")
     public List<ProblemView> getDrafts() {
         return problemService.getDraftProblem().stream().map(ProblemView::fromStaff).toList();
+    }
+
+    @GetMapping("/manage/{id}")
+    public ProblemEditView getProblemForEdit(@PathVariable Long id) {
+        Problem problem = problemService.getProblemById(id);
+        return ProblemEditView.from(problem);
+    }
+
+    @PutMapping("/{id}")
+    public ProblemView updateProblem(@PathVariable Long id, @RequestBody ProblemWriteRequest request) {
+        Problem updatedProblem = problemService.updateProblem(id, request);
+        return ProblemView.fromStaff(updatedProblem);
     }
 
     @GetMapping("/{id}")

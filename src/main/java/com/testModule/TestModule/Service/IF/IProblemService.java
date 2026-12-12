@@ -12,6 +12,7 @@ public interface IProblemService {
     public List<Problem> getAllProblems();
     public Problem getProblemById(Long id);
     public Problem createManualProblem(ProblemWriteRequest request);
+    public Problem updateProblem(Long id, ProblemWriteRequest request);
     public VerifyResult verifyProblem(Long id);
     public Problem publishProblem(Long id);
     public Problem unpublishProblem(Long id);

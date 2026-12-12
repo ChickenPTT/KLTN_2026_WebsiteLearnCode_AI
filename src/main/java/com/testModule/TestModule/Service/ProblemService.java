@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -98,8 +99,82 @@ public class ProblemService implements IProblemService {
     }
 
     @Override
+    @Transactional
+    public Problem updateProblem(Long id, ProblemWriteRequest request) {
+        Problem problem = getProblemById(id);
+        if (problem.isContest()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bài thi đấu được quản lý ở tab Đấu hạng, không sửa ở đây.");
+        }
+        if (request == null || request.statement() == null || request.statement().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đề bài không được để trống.");
+        }
+        if (request.title() == null || request.title().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tên bài tập không được để trống.");
+        }
+
+        List<ProblemWriteRequest.TestCaseInput> requestTestCases;
+        if (request.testCases() == null) {
+            requestTestCases = List.of();
+        } else {
+            requestTestCases = request.testCases();
+        }
+
+        List<TestCaseEntity> newTestCases = new ArrayList<>();
+        for (ProblemWriteRequest.TestCaseInput testCaseInput : requestTestCases) {
+            if (testCaseInput == null) {
+                continue;
+            }
+            boolean hasInput = testCaseInput.input() != null && !testCaseInput.input().isBlank();
+            boolean hasExpectedOutput = testCaseInput.expectedOutput() != null && !testCaseInput.expectedOutput().isBlank();
+            if (hasInput && hasExpectedOutput) {
+                TestCaseEntity testCase = new TestCaseEntity(
+                        null,
+                        testCaseInput.input(),
+                        testCaseInput.expectedOutput(),
+                        problem
+                );
+                newTestCases.add(testCase);
+            }
+        }
+        if (newTestCases.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần ít nhất 1 test case (input + expected output).");
+        }
+
+        problem.setTitle(request.title().trim());
+        problem.setStatement(request.statement().trim());
+        if (request.topic() != null && !request.topic().isBlank()) {
+            problem.setTopic(request.topic());
+        }
+        if (request.level() != null && !request.level().isBlank()) {
+            problem.setLevel(request.level());
+        }
+        if (request.languageId() != null) {
+            problem.setLanguageId(request.languageId());
+        }
+
+        String referenceSolution = request.referenceSolution();
+        if (referenceSolution != null && referenceSolution.isBlank()) {
+            referenceSolution = null;
+        }
+        problem.setReferenceSolution(referenceSolution);
+
+        if (problem.getTestCases() == null) {
+            problem.setTestCases(new ArrayList<>());
+        }
+        problem.getTestCases().clear();
+        problem.getTestCases().addAll(newTestCases);
+        return problemRepository.save(problem);
+    }
+
+    @Override
     public VerifyResult verifyProblem(Long id) {
         Problem problem = getProblemById(id);
+        if (problem.getReferenceSolution() == null || problem.getReferenceSolution().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài này chưa có lời giải mẫu nên chưa thể chạy kiểm thử.");
+        }
+        if (problem.getTestCases() == null || problem.getTestCases().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài này chưa có test case nào để kiểm thử.");
+        }
         List<TestCase> testCases = problem.getTestCases().stream()
                 .map(tc -> new TestCase(tc.getInput(), tc.getExpectedOutput()))
                 .collect(Collectors.toList());

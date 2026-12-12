@@ -451,10 +451,43 @@ export interface ProblemWritePayload {
   testCases: { input: string; expectedOutput: string }[];
 }
 
+export interface BackendProblemEdit {
+  id: number;
+  title: string;
+  statement: string;
+  topic: string | null;
+  level: string | null;
+  languageId: number;
+  referenceSolution: string | null;
+  testCases: BackendProblemSample[];
+}
+
+export interface BackendVerifyTestCaseResult {
+  input: string;
+  expectedOutput: string;
+  actualOutput: string | null;
+  passed: boolean;
+  status: string | null;
+  time: string | null;
+  memory: number | null;
+  errorOutput: string | null;
+}
+
+export interface BackendVerifyResult {
+  allPassed?: boolean;
+  results: BackendVerifyTestCaseResult[];
+}
+
 export const problemsApi = {
   // Admin/Giảng viên: thêm bài tập tay -> backend lưu DRAFT chờ duyệt
   create: (data: ProblemWritePayload) =>
     apiFetch<BackendProblem>('/api/problems', { method: 'POST', body: JSON.stringify(data) }),
+  getForEdit: (id: number) =>
+    apiFetch<BackendProblemEdit>(`/api/problems/manage/${id}`),
+  update: (id: number, data: ProblemWritePayload) =>
+    apiFetch<BackendProblem>(`/api/problems/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  verify: (id: number) =>
+    apiFetch<BackendVerifyResult>(`/api/problems/${id}/verify`, { method: 'POST' }),
   // Admin: lấy tất cả problems (bao gồm draft)
   listAll: () => apiFetch<BackendProblem[]>('/api/problems/manage'),
   // Lấy problems đã publish
