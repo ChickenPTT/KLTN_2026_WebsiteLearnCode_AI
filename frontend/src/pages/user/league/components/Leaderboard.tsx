@@ -65,7 +65,7 @@ function Top3Podium({ rows, problemCount }: { rows: LeaderboardRow[]; problemCou
               {p.solvedCount}/{problemCount} bài
               <span className="text-slate-300">·</span>
               <Clock className="h-3.5 w-3.5" />
-              {formatClock(p.totalTimeSeconds)}
+              {formatClock(p.durationSeconds)}
             </p>
             <div
               className={`mt-3 w-full ${heights[i]} rounded-t-xl border border-b-0 border-slate-200 ${
@@ -211,7 +211,7 @@ export function Leaderboard({ rows, problemCount, loading }: LeaderboardProps) {
                     </td>
                     <td className="px-5 py-3.5 text-right sm:px-6">
                       <span className="player-points whitespace-nowrap font-mono font-semibold text-slate-900">
-                        {formatClock(r.totalTimeSeconds)}
+                        {formatClock(r.durationSeconds)}
                       </span>
                     </td>
                   </tr>

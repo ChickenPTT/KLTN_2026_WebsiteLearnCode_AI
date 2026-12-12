@@ -60,12 +60,20 @@ function rowToPlayer(r: LeaderboardRow): Player {
     points: r.solvedCount,
     completed: r.solvedCount,
     submissions: r.attemptsUsed,
-    totalTimeMinutes: Math.round(r.totalTimeSeconds / 60),
+    totalTimeMinutes: Math.round(r.durationSeconds / 60),
+    totalTimeSeconds: r.durationSeconds,
     rankChange: 'same',
     changeAmount: 0,
     isCurrentUser: false,
     solvedProblems: [],
   };
+}
+
+function formatPlayerTime(player: Player): string {
+  if (player.totalTimeSeconds === undefined) {
+    return formatClock(0);
+  }
+  return formatClock(player.totalTimeSeconds);
 }
 
 export function AdminLeagueTab({
@@ -474,7 +482,7 @@ export function AdminLeagueTab({
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-white truncate">{p.name}</p>
                           <p className="text-xs text-slate-400">
-                            {p.completed} bài đúng · {p.submissions} lượt · {formatClock((p.totalTimeMinutes ?? 0) * 60)}
+                            {p.completed} bài đúng · {p.submissions} lượt · {formatPlayerTime(p)}
                           </p>
                         </div>
                       </div>
@@ -799,7 +807,7 @@ export function AdminLeagueTab({
                           <td className="py-4 px-4 text-center font-bold text-violet-300">{p.completed}</td>
                           <td className="py-4 px-4 text-center text-slate-300">{p.submissions}</td>
                           <td className="py-4 px-4 text-right font-mono text-slate-300">
-                            {formatClock((p.totalTimeMinutes ?? 0) * 60)}
+                            {formatPlayerTime(p)}
                           </td>
                         </tr>
                       ))}
@@ -887,7 +895,7 @@ export function AdminLeagueTab({
                       <p className="text-xs text-amber-200/80">Hạng nhất</p>
                       <p className="text-lg font-bold text-white">{champion.name}</p>
                       <p className="text-xs text-slate-300">
-                        {champion.completed} bài đúng · {champion.submissions} lượt · {formatClock((champion.totalTimeMinutes ?? 0) * 60)}
+                        {champion.completed} bài đúng · {champion.submissions} lượt · {formatPlayerTime(champion)}
                       </p>
                     </div>
                   </div>
@@ -917,7 +925,7 @@ export function AdminLeagueTab({
                           <td className="py-3 px-4 text-center text-violet-300 font-bold">{p.completed}</td>
                           <td className="py-3 px-4 text-center text-slate-300">{p.submissions}</td>
                           <td className="py-3 px-4 text-right font-mono text-slate-300">
-                            {formatClock((p.totalTimeMinutes ?? 0) * 60)}
+                            {formatPlayerTime(p)}
                           </td>
                         </tr>
                       ))}

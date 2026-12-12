@@ -353,7 +353,11 @@ public class ContestService {
                 .map(ContestAttempt::getId)
                 .findFirst().orElse(null);
         BestResult best = bestOf(mine)
-                .map(a -> new BestResult(a.getAttemptNo(), a.getSolvedCount(), a.getTotalTimeSeconds()))
+                .map(bestAttempt -> new BestResult(
+                        bestAttempt.getAttemptNo(),
+                        bestAttempt.getSolvedCount(),
+                        bestAttempt.getTotalTimeSeconds(),
+                        bestAttempt.durationSeconds(now)))
                 .orElse(null);
         Integer rank = null;
         if (best != null) {
@@ -362,7 +366,9 @@ public class ContestService {
                     .map(LeaderboardRow::rank)
                     .findFirst().orElse(null);
         }
-        List<AttemptSummary> attempts = mine.stream().map(ContestService::toSummary).toList();
+        List<AttemptSummary> attempts = mine.stream()
+                .map(attempt -> toSummary(attempt, now))
+                .toList();
         return new MyStanding(mine.size(), Math.max(0, season.getMaxAttempts() - mine.size()), inProgress, best, rank, attempts,
                 isRegistered(userId, season, mine));
     }
@@ -392,26 +398,37 @@ public class ContestService {
                 .ifPresent(best -> entries.add(new Entry(best.getUser(), best, list.size()))));
 
         entries.sort(Comparator
-                .comparingInt((Entry e) -> e.best().getSolvedCount()).reversed()
+                .comparingInt((Entry entry) -> entry.best().getSolvedCount()).reversed()
                 .thenComparingInt(Entry::attemptsUsed)
-                .thenComparingLong(e -> e.best().getTotalTimeSeconds()));
+                .thenComparingLong(entry -> entry.best().getTotalTimeSeconds()));
 
         List<LeaderboardRow> rows = new ArrayList<>();
-        for (int i = 0; i < entries.size(); i++) {
-            Entry e = entries.get(i);
+        for (int index = 0; index < entries.size(); index++) {
+            Entry entry = entries.get(index);
+            ContestAttempt bestAttempt = entry.best();
+            User user = entry.user();
             // Bang nhau ca 3 tieu chi -> cung hang
-            int rank = i + 1;
-            if (i > 0) {
-                Entry prev = entries.get(i - 1);
-                if (prev.best().getSolvedCount() == e.best().getSolvedCount()
-                        && prev.attemptsUsed() == e.attemptsUsed()
-                        && prev.best().getTotalTimeSeconds() == e.best().getTotalTimeSeconds()) {
-                    rank = rows.get(i - 1).rank();
+            int rank = index + 1;
+            if (index > 0) {
+                Entry previousEntry = entries.get(index - 1);
+                ContestAttempt previousBestAttempt = previousEntry.best();
+                boolean sameSolvedCount = previousBestAttempt.getSolvedCount() == bestAttempt.getSolvedCount();
+                boolean sameAttemptsUsed = previousEntry.attemptsUsed() == entry.attemptsUsed();
+                boolean sameTotalTime = previousBestAttempt.getTotalTimeSeconds() == bestAttempt.getTotalTimeSeconds();
+                if (sameSolvedCount && sameAttemptsUsed && sameTotalTime) {
+                    rank = rows.get(index - 1).rank();
                 }
             }
-            rows.add(new LeaderboardRow(rank, e.user().getId(), e.user().getFullName(),
-                    e.best().getSolvedCount(), e.attemptsUsed(), e.best().getTotalTimeSeconds(),
-                    e.user().getId().equals(userId)));
+            boolean isCurrentUser = user.getId().equals(userId);
+            rows.add(new LeaderboardRow(
+                    rank,
+                    user.getId(),
+                    user.getFullName(),
+                    bestAttempt.getSolvedCount(),
+                    entry.attemptsUsed(),
+                    bestAttempt.getTotalTimeSeconds(),
+                    bestAttempt.durationSeconds(now),
+                    isCurrentUser));
         }
         return rows;
     }
@@ -424,31 +441,66 @@ public class ContestService {
                 attemptRepository.countParticipants(s.getId()));
     }
 
-    private static AttemptSummary toSummary(ContestAttempt a) {
-        return new AttemptSummary(a.getId(), a.getAttemptNo(), a.getStatus(), a.getStartedAt(), a.getFinishedAt(),
-                a.getSolvedCount(), a.getTotalTimeSeconds());
+    private static AttemptSummary toSummary(ContestAttempt attempt, LocalDateTime now) {
+        return new AttemptSummary(
+                attempt.getId(),
+                attempt.getAttemptNo(),
+                attempt.getStatus(),
+                attempt.getStartedAt(),
+                attempt.getFinishedAt(),
+                attempt.getSolvedCount(),
+                attempt.getTotalTimeSeconds(),
+                attempt.durationSeconds(now));
     }
 
-    private AttemptView toAttemptView(ContestAttempt a, LocalDateTime now) {
-        List<ProblemSlot> slots = a.getProblems().stream()
-                .map(p -> new ProblemSlot(p.getPosition(), p.getStatus(), p.getSubmitCount(), p.timeSeconds()))
+    private AttemptView toAttemptView(ContestAttempt attempt, LocalDateTime now) {
+        List<ProblemSlot> slots = attempt.getProblems().stream()
+                .map(attemptProblem -> new ProblemSlot(
+                        attemptProblem.getPosition(),
+                        attemptProblem.getStatus(),
+                        attemptProblem.getSubmitCount(),
+                        attemptProblem.timeSeconds()))
                 .toList();
-        CurrentProblem current = null;
-        if (a.getStatus() == ContestAttempt.Status.IN_PROGRESS) {
-            current = a.getProblems().stream()
-                    .filter(p -> p.getStatus() == ContestAttemptProblem.Status.OPEN)
+
+        CurrentProblem currentProblem = null;
+        if (attempt.getStatus() == ContestAttempt.Status.IN_PROGRESS) {
+            currentProblem = attempt.getProblems().stream()
+                    .filter(attemptProblem -> attemptProblem.getStatus() == ContestAttemptProblem.Status.OPEN)
                     .findFirst()
                     .map(ContestService::toCurrentProblem)
                     .orElse(null);
         }
-        long runningTime = a.getStatus() == ContestAttempt.Status.FINISHED
-                ? a.getTotalTimeSeconds()
-                : a.getProblems().stream().mapToLong(ContestAttemptProblem::timeSeconds).sum();
-        int solved = (int) a.getProblems().stream()
-                .filter(p -> p.getStatus() == ContestAttemptProblem.Status.SOLVED).count();
-        return new AttemptView(a.getId(), a.getSeason().getId(), a.getSeason().getName(), a.getAttemptNo(),
-                a.getSeason().getMaxAttempts(), a.getStatus(), a.getStartedAt(), a.getDeadlineAt(), a.getFinishedAt(),
-                now, solved, runningTime, slots, current);
+
+        long solvedTimeSeconds;
+        if (attempt.getStatus() == ContestAttempt.Status.FINISHED) {
+            solvedTimeSeconds = attempt.getTotalTimeSeconds();
+        } else {
+            solvedTimeSeconds = attempt.getProblems().stream()
+                    .mapToLong(ContestAttemptProblem::timeSeconds)
+                    .sum();
+        }
+
+        int solvedCount = (int) attempt.getProblems().stream()
+                .filter(attemptProblem -> attemptProblem.getStatus() == ContestAttemptProblem.Status.SOLVED)
+                .count();
+
+        Season season = attempt.getSeason();
+        return new AttemptView(
+                attempt.getId(),
+                season.getId(),
+                season.getName(),
+                attempt.getAttemptNo(),
+                season.getMaxAttempts(),
+                attempt.getStatus(),
+                attempt.getStartedAt(),
+                attempt.getDeadlineAt(),
+                attempt.getFinishedAt(),
+                now,
+                solvedCount,
+                solvedTimeSeconds,
+                attempt.durationSeconds(now),
+                slots,
+                currentProblem);
     }
 
     private static CurrentProblem toCurrentProblem(ContestAttemptProblem slot) {

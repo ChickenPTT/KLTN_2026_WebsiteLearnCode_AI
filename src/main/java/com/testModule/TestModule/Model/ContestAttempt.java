@@ -2,6 +2,7 @@ package com.testModule.TestModule.Model;
 
 import jakarta.persistence.*;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -83,4 +84,25 @@ public class ContestAttempt {
     public void setTotalTimeSeconds(long totalTimeSeconds) { this.totalTimeSeconds = totalTimeSeconds; }
 
     public List<ContestAttemptProblem> getProblems() { return problems; }
+
+ 
+    public long durationSeconds(LocalDateTime now) {
+        if (startedAt == null) {
+            return 0;
+        }
+
+        LocalDateTime endTime;
+        if (finishedAt != null) {
+            endTime = finishedAt;
+        } else {
+            endTime = now;
+        }
+
+        if (deadlineAt != null && endTime.isAfter(deadlineAt)) {
+            endTime = deadlineAt;
+        }
+
+        long seconds = Duration.between(startedAt, endTime).getSeconds();
+        return Math.max(0, seconds);
+    }
 }

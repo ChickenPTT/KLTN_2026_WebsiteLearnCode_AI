@@ -138,7 +138,7 @@ export function ContestPanel({
                       )}
                     </td>
                     <td className="px-6 py-3 text-right font-mono text-slate-700">
-                      <span className="player-points">{a.status === 'IN_PROGRESS' ? '—' : formatClock(a.totalTimeSeconds)}</span>
+                      <span className="player-points">{a.status === 'IN_PROGRESS' ? '—' : formatClock(a.durationSeconds)}</span>
                     </td>
                   </tr>
                 );

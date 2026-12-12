@@ -254,7 +254,7 @@ export function ContestPage({ attemptId, onBack }: ContestPageProps) {
               </div>
               <div className="contest-summary-stat rounded-xl bg-slate-50 p-4 text-center">
                 <p className="stat-card-label text-xs text-slate-500">Thời gian làm bài</p>
-                <p className="stat-card-value mt-1 text-3xl font-bold text-slate-900">{formatClock(attempt.totalTimeSeconds)}</p>
+                <p className="stat-card-value mt-1 text-3xl font-bold text-slate-900">{formatClock(attempt.durationSeconds)}</p>
               </div>
             </div>
             <div className="league-card-header border-t border-slate-100 px-6 py-5">

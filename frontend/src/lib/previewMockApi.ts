@@ -451,9 +451,19 @@ function buildContestStanding(seasonId: number): MyStanding {
     attemptsLeft: Math.max(0, 3 - seasonAttempts.length),
     inProgressAttemptId: inProgress?.id ?? null,
     best: bestView
-      ? { attemptNo: bestView.attemptNo, solvedCount: bestView.solvedCount, totalTimeSeconds: bestView.totalTimeSeconds }
+      ? {
+          attemptNo: bestView.attemptNo,
+          solvedCount: bestView.solvedCount,
+          totalTimeSeconds: bestView.totalTimeSeconds,
+          durationSeconds: bestView.durationSeconds,
+        }
       : myRow
-        ? { attemptNo: 1, solvedCount: myRow.solvedCount, totalTimeSeconds: myRow.totalTimeSeconds }
+        ? {
+            attemptNo: 1,
+            solvedCount: myRow.solvedCount,
+            totalTimeSeconds: myRow.totalTimeSeconds,
+            durationSeconds: myRow.durationSeconds,
+          }
         : null,
     rank: myRow?.rank ?? null,
     attempts: seasonAttempts.map((v) => ({
@@ -464,6 +474,7 @@ function buildContestStanding(seasonId: number): MyStanding {
       finishedAt: v.finishedAt,
       solvedCount: v.solvedCount,
       totalTimeSeconds: v.totalTimeSeconds,
+      durationSeconds: v.durationSeconds,
     })),
     registered: store.registeredSeasonIds.has(seasonId),
   };
@@ -1213,6 +1224,7 @@ export async function handlePreviewApi<T>(rawPath: string, init: RequestInit = {
       serverNow: new Date(now).toISOString(),
       solvedCount: 0,
       totalTimeSeconds: 0,
+      durationSeconds: 0,
       problems: slots,
       current: first
         ? {
@@ -1257,6 +1269,7 @@ export async function handlePreviewApi<T>(rawPath: string, init: RequestInit = {
         slot.status = markAs;
         slot.submitCount += markAs === 'SOLVED' ? 1 : 0;
         slot.timeSeconds = 185;
+        v.durationSeconds = v.durationSeconds + slot.timeSeconds;
         if (markAs === 'SOLVED') {
           v.solvedCount += 1;
           v.totalTimeSeconds += slot.timeSeconds;

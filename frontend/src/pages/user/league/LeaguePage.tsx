@@ -212,7 +212,7 @@ export function LeaguePage({
             {/* A. Season Overview / Hero */}
             <HeroBanner
               season={leagueSeason}
-              userTimeMinutes={me?.best ? secondsToMinutes(me.best.totalTimeSeconds) : undefined}
+              userTimeMinutes={me?.best ? secondsToMinutes(me.best.durationSeconds) : undefined}
               primaryLabel={heroLabel}
               onPrimary={handleStart}
               primaryDisabled={heroDisabled}

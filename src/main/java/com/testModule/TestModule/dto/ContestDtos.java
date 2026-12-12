@@ -28,7 +28,8 @@ public final class ContestDtos {
     ) {
     }
 
-    public record BestResult(int attemptNo, int solvedCount, long totalTimeSeconds) {
+
+    public record BestResult(int attemptNo, int solvedCount, long totalTimeSeconds, long durationSeconds) {
     }
 
     public record AttemptSummary(
@@ -38,7 +39,8 @@ public final class ContestDtos {
             LocalDateTime startedAt,
             LocalDateTime finishedAt,
             int solvedCount,
-            long totalTimeSeconds
+            long totalTimeSeconds,
+            long durationSeconds
     ) {
     }
 
@@ -63,6 +65,7 @@ public final class ContestDtos {
             int solvedCount,
             int attemptsUsed,
             long totalTimeSeconds,
+            long durationSeconds,
             boolean me
     ) {
     }
@@ -96,6 +99,7 @@ public final class ContestDtos {
             LocalDateTime serverNow,
             int solvedCount,
             long totalTimeSeconds,
+            long durationSeconds,
             List<ProblemSlot> problems,
             CurrentProblem current
     ) {

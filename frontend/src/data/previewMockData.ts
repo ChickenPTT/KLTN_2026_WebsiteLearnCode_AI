@@ -546,6 +546,7 @@ export function createInitialLeagueData(problems: BackendProblem[]): {
           solvedCount,
           attemptsUsed,
           totalTimeSeconds,
+          durationSeconds: totalTimeSeconds,
           me: rIdx === 6,
         };
       });

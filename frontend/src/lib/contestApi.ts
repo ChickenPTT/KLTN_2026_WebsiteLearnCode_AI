@@ -30,13 +30,21 @@ export interface AttemptSummary {
   finishedAt: string | null;
   solvedCount: number;
   totalTimeSeconds: number;
+  durationSeconds: number;
+}
+
+export interface BestResult {
+  attemptNo: number;
+  solvedCount: number;
+  totalTimeSeconds: number;
+  durationSeconds: number;
 }
 
 export interface MyStanding {
   attemptsUsed: number;
   attemptsLeft: number;
   inProgressAttemptId: number | null;
-  best: { attemptNo: number; solvedCount: number; totalTimeSeconds: number } | null;
+  best: BestResult | null;
   rank: number | null;
   attempts: AttemptSummary[];
   /** Da dang ky mua giai hien tai chua (phai dang ky moi duoc thi) */
@@ -56,6 +64,7 @@ export interface LeaderboardRow {
   solvedCount: number;
   attemptsUsed: number;
   totalTimeSeconds: number;
+  durationSeconds: number;
   me: boolean;
 }
 
@@ -91,6 +100,7 @@ export interface AttemptView {
   serverNow: string;
   solvedCount: number;
   totalTimeSeconds: number;
+  durationSeconds: number;
   problems: ProblemSlot[];
   current: CurrentContestProblem | null;
 }

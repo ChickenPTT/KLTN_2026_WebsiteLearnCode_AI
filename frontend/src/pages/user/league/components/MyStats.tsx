@@ -75,8 +75,8 @@ export function MyStats({ season, me, isLoggedIn, onLogin }: MyStatsProps) {
     {
       icon: Clock,
       label: 'Thời gian làm bài',
-      value: best ? formatClock(best.totalTimeSeconds) : '—',
-      sub: 'Tổng thời gian các bài làm đúng',
+      value: best ? formatClock(best.durationSeconds) : '—',
+      sub: 'Thời gian làm của lượt tốt nhất',
       iconClass: 'bg-amber-100 text-amber-600',
     },
     {
