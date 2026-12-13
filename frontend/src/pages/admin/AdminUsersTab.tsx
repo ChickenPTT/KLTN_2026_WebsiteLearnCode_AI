@@ -3,6 +3,24 @@ import { Search, Filter, UserPlus, Eye, Trash2, AlertTriangle, ShieldAlert } fro
 import type { UserRecord } from './admin.types';
 import { Pagination } from '@/components/Pagination';
 
+const ROLE_LABELS: Record<UserRecord['role'], string> = {
+  admin: 'Quản trị viên',
+  teacher: 'Giảng viên',
+  student: 'Sinh viên',
+};
+
+function RoleBadge({ role }: { role: UserRecord['role'] }) {
+  let roleKey: UserRecord['role'] = 'student';
+  if (role === 'admin' || role === 'teacher') {
+    roleKey = role;
+  }
+  return (
+    <span className={`fc-admin-role-badge role-${roleKey}`}>
+      {ROLE_LABELS[roleKey]}
+    </span>
+  );
+}
+
 interface AdminUsersTabProps {
   users: UserRecord[];
   onOpenAddUserModal: () => void;
@@ -204,6 +222,7 @@ export function AdminUsersTab({
             <tr>
               <th>Họ và tên</th>
               <th>Email</th>
+              <th>Vai trò</th>
               <th>Trạng thái tài khoản</th>
               <th>Ngày tham gia</th>
               <th>Thao tác</th>
@@ -222,6 +241,9 @@ export function AdminUsersTab({
                     </div>
                   </td>
                   <td style={{ color: '#888f9c' }}>{u.email}</td>
+                  <td>
+                    <RoleBadge role={u.role} />
+                  </td>
                   <td>
                     {/* Toggle Switch UI cho trạng thái */}
                     {u.id === currentUserId ? (
@@ -269,7 +291,7 @@ export function AdminUsersTab({
               ))
             ) : (
               <tr>
-                <td colSpan={5} className="admin-page-sub" style={{ textAlign: 'center', padding: '36px' }}>
+                <td colSpan={6} className="admin-page-sub" style={{ textAlign: 'center', padding: '36px' }}>
                   Không tìm thấy người dùng nào phù hợp.
                 </td>
               </tr>
