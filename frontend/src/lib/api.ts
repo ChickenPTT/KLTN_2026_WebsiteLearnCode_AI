@@ -559,6 +559,7 @@ export interface BackendFlashcardTerm {
   id: number;
   term: string;
   definition: string;
+  example: string | null;
 }
 
 export interface BackendFlashcardDeck {
@@ -586,6 +587,7 @@ export interface FlashcardStudyProgress {
 export interface TermRequest {
   term: string;
   definition: string;
+  example?: string | null;
 }
 
 export interface CreateDeckRequest {

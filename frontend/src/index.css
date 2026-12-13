@@ -4264,8 +4264,8 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 }
 
 .expanded-detail-modal {
-  background: #0d111a;
-  border: 1px solid #252c3d;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 24px 28px;
   width: min(980px, 95vw);
@@ -4273,18 +4273,22 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   display: flex;
   flex-direction: column;
   position: relative;
+  color: var(--text);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 .expanded-modal-header {
   margin-bottom: 18px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #1e2536;
+  border-bottom: 1px solid var(--border);
 }
 .expanded-modal-title-row {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.expanded-modal-title-row h2 {
+  color: var(--text);
 }
 .expanded-modal-body {
   display: grid;
@@ -4295,8 +4299,8 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   min-height: 420px;
 }
 .attempts-sidebar {
-  background: #121622;
-  border: 1px solid #222a3d;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
   display: flex;
@@ -4306,7 +4310,7 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .attempts-sidebar-title {
   font-size: 13px;
   font-weight: 700;
-  color: #8b92a6;
+  color: var(--text-muted);
   margin: 0 0 4px;
   display: flex;
   align-items: center;
@@ -4320,19 +4324,19 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 }
 .attempt-item-btn {
   text-align: left;
-  background: #171c2b;
-  border: 1px solid #252e44;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
   cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 .attempt-item-btn:hover {
-  background: #1d2438;
+  background: var(--surface-3);
 }
 .attempt-item-btn.is-active {
-  background: rgba(75, 120, 245, 0.15);
-  border-color: #4b78f5;
+  background: var(--primary-soft);
+  border-color: var(--primary);
 }
 .attempt-item-head {
   display: flex;
@@ -4343,7 +4347,7 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .attempt-name {
   font-size: 13px;
   font-weight: 700;
-  color: #e4e8f5;
+  color: var(--text);
 }
 .attempt-status-pill {
   font-size: 10px;
@@ -4352,16 +4356,16 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   border-radius: 4px;
 }
 .attempt-status-pill.passed {
-  background: rgba(120, 211, 158, 0.15);
-  color: #78d39e;
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+  color: var(--success);
 }
 .attempt-status-pill.failed {
-  background: rgba(240, 138, 138, 0.15);
-  color: #f08a8a;
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
 }
 .attempt-time {
   font-size: 11px;
-  color: #6c758d;
+  color: var(--text-muted);
 }
 .attempt-detail-content {
   display: flex;
@@ -4376,8 +4380,8 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  background: #121622;
-  border: 1px solid #222a3d;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 16px;
 }
@@ -4391,14 +4395,14 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   border-radius: 8px;
 }
 .status-pill-large.passed {
-  background: rgba(120, 211, 158, 0.12);
-  color: #78d39e;
-  border: 1px solid rgba(120, 211, 158, 0.25);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
 }
 .status-pill-large.failed {
-  background: rgba(240, 138, 138, 0.12);
-  color: #f08a8a;
-  border: 1px solid rgba(240, 138, 138, 0.25);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
 }
 .attempt-metric-pills {
   display: flex;
@@ -4407,21 +4411,21 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 }
 .metric-pill {
   font-size: 12px;
-  color: #8b92a6;
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #181d2c;
-  border: 1px solid #252e44;
+  background: var(--surface);
+  border: 1px solid var(--border);
   padding: 4px 10px;
   border-radius: 6px;
 }
 .metric-pill strong {
-  color: #e4e8f5;
+  color: var(--text);
 }
 .ai-feedback-box {
-  background: rgba(75, 120, 245, 0.08);
-  border: 1px solid rgba(75, 120, 245, 0.25);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
   border-radius: 12px;
   padding: 16px 20px;
   display: flex;
@@ -4434,11 +4438,11 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
   gap: 8px;
   font-size: 14px;
   font-weight: 700;
-  color: #7ba1ff;
+  color: var(--info);
 }
 .ai-feedback-overall {
   font-size: 13px;
-  color: #c2cdf0;
+  color: var(--text-body);
   line-height: 1.5;
   margin: 0;
 }
@@ -4449,14 +4453,14 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 }
 .ai-feedback-chip {
   font-size: 12px;
-  color: #8b92a6;
-  background: #121622;
-  border: 1px solid #222a3d;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
   padding: 6px 12px;
   border-radius: 6px;
 }
 .ai-feedback-chip strong {
-  color: #7ba1ff;
+  color: var(--info);
 }
 .ai-feedback-suggestions {
   margin-top: 4px;
@@ -4464,7 +4468,7 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .suggestions-title {
   font-size: 12px;
   font-weight: 700;
-  color: #f5c95d;
+  color: var(--warning);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -4473,9 +4477,17 @@ h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.15; letter-spacing: -.0
 .ai-feedback-suggestions ul {
   margin: 0;
   padding-left: 20px;
-  color: #949bb0;
+  color: var(--text-muted);
   font-size: 13px;
   line-height: 1.6;
+}
+.history-detail-message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.history-detail-message.is-error {
+  color: var(--danger);
 }
 
 /* ===== Dialog Overlay & Base Modal Fixes ===== */
@@ -16009,4 +16021,45 @@ html[data-theme="light"] .rate-pill.is-active {
 
 .account-status-switch:focus-visible .account-status-track {
   box-shadow: 0 0 0 3px var(--primary);
+}
+
+/* ===== Cửa sổ chi tiết lịch sử nộp bài ở light mode ===== */
+.light-mode .history-code-header,
+html[data-theme="light"] .history-code-header {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+
+.light-mode .history-code-block pre,
+html[data-theme="light"] .history-code-block pre {
+  color: #1e293b !important;
+}
+
+.light-mode .expanded-detail-modal .dialog-close,
+html[data-theme="light"] .expanded-detail-modal .dialog-close {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+
+.light-mode .expanded-detail-modal .dialog-close:hover,
+html[data-theme="light"] .expanded-detail-modal .dialog-close:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+.light-mode .expanded-detail-modal .practice-topic-tag,
+html[data-theme="light"] .expanded-detail-modal .practice-topic-tag {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.light-mode .expanded-detail-modal .attempt-badge,
+html[data-theme="light"] .expanded-detail-modal .attempt-badge {
+  color: #6d28d9;
+  background: #f5f3ff;
+  border-color: #ddd6fe;
 }

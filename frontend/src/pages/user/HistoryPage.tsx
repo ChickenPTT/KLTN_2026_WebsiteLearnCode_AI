@@ -485,10 +485,10 @@ export function HistoryPage({
                 </div>
 
                 {detailError && !activeDetail && (
-                  <p style={{ color: '#f08a8a', fontSize: 13 }}>{detailError}</p>
+                  <p className="history-detail-message is-error">{detailError}</p>
                 )}
                 {!activeDetail && !detailError && (
-                  <p style={{ color: '#7d8599', fontSize: 13 }}>Đang tải chi tiết lần nộp...</p>
+                  <p className="history-detail-message">Đang tải chi tiết lần nộp...</p>
                 )}
 
                 {activeDetail && (
