@@ -136,7 +136,7 @@ public class FlashcardService {
     }
 
     @Transactional
-    public FlashcardTerm addTerm(Long deckId, String term, String definition) {
+    public FlashcardTerm addTerm(Long deckId, String term, String definition, String example) {
         FlashcardDeck deck = deckRepository.findById(deckId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bộ flashcard."));
 
@@ -150,12 +150,13 @@ public class FlashcardService {
         FlashcardTerm flashcardTerm = new FlashcardTerm();
         flashcardTerm.setTerm(term.trim());
         flashcardTerm.setDefinition(definition.trim());
+        flashcardTerm.setExample(normalizeExample(example));
         flashcardTerm.setDeck(deck);
         return termRepository.save(flashcardTerm);
     }
 
     @Transactional
-    public FlashcardTerm updateTerm(Long termId, String term, String definition) {
+    public FlashcardTerm updateTerm(Long termId, String term, String definition, String example) {
         FlashcardTerm flashcardTerm = termRepository.findById(termId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thuật ngữ."));
 
@@ -164,6 +165,9 @@ public class FlashcardService {
         }
         if (definition != null && !definition.isBlank()) {
             flashcardTerm.setDefinition(definition.trim());
+        }
+        if (example != null) {
+            flashcardTerm.setExample(normalizeExample(example));
         }
         return termRepository.save(flashcardTerm);
     }
@@ -208,6 +212,7 @@ public class FlashcardService {
                     FlashcardTerm term = new FlashcardTerm();
                     term.setTerm(tr.term().trim());
                     term.setDefinition(tr.definition().trim());
+                    term.setExample(normalizeExample(tr.example()));
                     term.setDeck(deck);
                     terms.add(term);
                 }
@@ -254,6 +259,7 @@ public class FlashcardService {
                     FlashcardTerm term = new FlashcardTerm();
                     term.setTerm(tr.term().trim());
                     term.setDefinition(tr.definition().trim());
+                    term.setExample(normalizeExample(tr.example()));
                     term.setDeck(deck);
                     deck.getTerms().add(term);
                 }
@@ -261,6 +267,17 @@ public class FlashcardService {
         }
 
         return deckRepository.save(deck);
+    }
+
+    private static String normalizeExample(String example) {
+        if (example == null) {
+            return null;
+        }
+        String normalizedExample = example.trim();
+        if (normalizedExample.isEmpty()) {
+            return null;
+        }
+        return normalizedExample;
     }
 
     private static String normalizeDescription(String description) {

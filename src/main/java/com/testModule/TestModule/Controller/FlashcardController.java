@@ -101,7 +101,8 @@ public class FlashcardController {
         flashcardService.checkCanModify(deckId, requireUser(user).getUser().getId(), isStaff(user));
         String term = body.get("term");
         String definition = body.get("definition");
-        return flashcardService.addTerm(deckId, term, definition);
+        String example = body.get("example");
+        return flashcardService.addTerm(deckId, term, definition, example);
     }
 
     @PutMapping("/terms/{termId}")
@@ -110,7 +111,8 @@ public class FlashcardController {
         flashcardService.checkCanModifyTerm(termId, requireUser(user).getUser().getId(), isStaff(user));
         String term = body.get("term");
         String definition = body.get("definition");
-        return flashcardService.updateTerm(termId, term, definition);
+        String example = body.get("example");
+        return flashcardService.updateTerm(termId, term, definition, example);
     }
 
     @DeleteMapping("/terms/{termId}")

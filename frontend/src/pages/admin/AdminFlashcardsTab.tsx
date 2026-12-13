@@ -94,7 +94,18 @@ function backendDeckToAdminSet(deck: BackendFlashcardDeck, index: number): Admin
     iconName: preset.icon,
     iconBg: preset.bg,
     iconColor: preset.color,
-    cards: (deck.terms ?? []).map(t => ({ id: String(t.id), term: t.term, definition: t.definition, example: '' })),
+    cards: (deck.terms ?? []).map((backendTerm) => {
+      let example = '';
+      if (backendTerm.example) {
+        example = backendTerm.example;
+      }
+      return {
+        id: String(backendTerm.id),
+        term: backendTerm.term,
+        definition: backendTerm.definition,
+        example: example,
+      };
+    }),
     createdAt: deck.createdAt,
   };
 }
@@ -284,7 +295,17 @@ export function AdminFlashcardsTab({ onLogActivity }: AdminFlashcardsTabProps) {
       return;
     }
 
-    const termRequests: TermRequest[] = validCards.map(c => ({ term: c.term, definition: c.definition }));
+    const termRequests: TermRequest[] = validCards.map((card) => {
+      let example: string | null = null;
+      if (card.example !== '') {
+        example = card.example;
+      }
+      return {
+        term: card.term,
+        definition: card.definition,
+        example: example,
+      };
+    });
     const authorName = user?.name || 'Quản trị viên';
     const authorRole = (user?.role === 'teacher' ? 'teacher' : 'admin') as 'admin' | 'teacher';
 

@@ -17,6 +17,8 @@ public class FlashcardTerm {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String definition;
 
+    @Column(columnDefinition = "TEXT")
+    private String example;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "deck_id", nullable = false)
@@ -44,6 +46,14 @@ public class FlashcardTerm {
 
     public void setDefinition(String definition) {
         this.definition = definition;
+    }
+
+    public String getExample() {
+        return example;
+    }
+
+    public void setExample(String example) {
+        this.example = example;
     }
 
     @JsonIgnore

@@ -121,7 +121,15 @@ function ProgressDonut({
 }
 
 function backendTermToCard(term: BackendFlashcardTerm): FlashcardItem {
-  return { id: String(term.id), term: term.term, definition: term.definition };
+  const card: FlashcardItem = {
+    id: String(term.id),
+    term: term.term,
+    definition: term.definition,
+  };
+  if (term.example) {
+    card.example = term.example;
+  }
+  return card;
 }
 
 export function FlashcardDetailPage({

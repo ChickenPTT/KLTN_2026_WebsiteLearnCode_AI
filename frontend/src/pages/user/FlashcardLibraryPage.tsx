@@ -463,11 +463,17 @@ export function FlashcardLibraryPage({
           const preset = ICON_PRESETS[deckId % ICON_PRESETS.length];
           // Backend trả role viết hoa (ADMIN/TEACHER/STUDENT) -> chuẩn hóa cho bộ lọc
           const role = ((deck.authorRole ?? 'admin').toLowerCase()) as 'admin' | 'teacher' | 'student';
-          const cards: FlashcardItem[] = (deck.terms ?? []).map(t => ({
-            id: String(t.id),
-            term: t.term,
-            definition: t.definition,
-          }));
+          const cards: FlashcardItem[] = (deck.terms ?? []).map((backendTerm) => {
+            const card: FlashcardItem = {
+              id: String(backendTerm.id),
+              term: backendTerm.term,
+              definition: backendTerm.definition,
+            };
+            if (backendTerm.example) {
+              card.example = backendTerm.example;
+            }
+            return card;
+          });
           const wordCount = cards.length || (info.wordCount ?? 0);
           const knownCards = info.known != null ? Math.min(info.known, wordCount) : wordCount;
           const total = info.total || wordCount;
