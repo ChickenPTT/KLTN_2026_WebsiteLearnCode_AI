@@ -183,12 +183,10 @@ export function FlashcardDetailPage({
   );
 
   const initialCards: FlashcardItem[] = useMemo(() => {
-    if (set && set.cards && set.cards.length > 0) return set.cards;
-    return [
-      { id: '1', term: 'Hello', definition: 'Xin chào', example: 'Hello, how are you?' },
-      { id: '2', term: 'Goodbye', definition: 'Tạm biệt', example: 'Goodbye, see you later!' },
-      { id: '3', term: 'Thank you', definition: 'Cảm ơn', example: 'Thank you very much.' },
-    ];
+    if (set) {
+      return set.cards;
+    }
+    return [];
   }, [set]);
 
   // Flashcard Deck States
@@ -218,26 +216,7 @@ export function FlashcardDetailPage({
     }
   }, [isCompleted, deck]);
 
-  const currentCard = activeCards[currentIndex] || activeCards[0] || initialCards[0];
-
-  // Guard: if no card available, show empty state
-  if (!currentCard && !loading) {
-    return (
-      <div className="page-shell">
-        <Header activeView="flashcard-detail" />
-        <main style={{ padding: '40px', textAlign: 'center' }}>
-          <h2>Bộ flashcard này chưa có từ vựng</h2>
-          <p style={{ color: '#64748b', marginTop: '8px' }}>
-            Vui lòng quay lại và chọn bộ flashcard khác.
-          </p>
-          <button onClick={onBack} className="secondary-button" style={{ marginTop: '16px' }}>
-            Quay lại
-          </button>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
+  const currentCard = activeCards[currentIndex] || activeCards[0];
 
   const flipCard = useCallback(() => {
     if (!isLoggedIn) {
@@ -382,6 +361,24 @@ export function FlashcardDetailPage({
         <Header activeView="flashcard-detail" />
         <main style={{ padding: '40px', textAlign: 'center' }}>
           <h2>Không tìm thấy bộ từ vựng</h2>
+          <button onClick={onBack} className="secondary-button" style={{ marginTop: '16px' }}>
+            Quay lại
+          </button>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!currentCard) {
+    return (
+      <div className="page-shell">
+        <Header activeView="flashcard-detail" />
+        <main style={{ padding: '40px', textAlign: 'center' }}>
+          <h2>Bộ flashcard này chưa có từ vựng</h2>
+          <p style={{ color: 'var(--text-muted)', marginTop: '8px' }}>
+            Vui lòng quay lại và chọn bộ flashcard khác.
+          </p>
           <button onClick={onBack} className="secondary-button" style={{ marginTop: '16px' }}>
             Quay lại
           </button>

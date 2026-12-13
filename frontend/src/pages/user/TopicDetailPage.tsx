@@ -4,11 +4,12 @@ import {
   Search,
   Play,
   Code2,
-  ChevronLeft,
-  ChevronRight,
   Filter,
-  SlidersHorizontal,
   AlignJustify,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  CircleDashed,
   ArrowDownWideNarrow,
   KeyRound,
   Layers,
@@ -28,13 +29,14 @@ import {
   type TopicInfo,
   type AuthMode,
   type SkillLevel,
+  type PracticeProblem,
   LEVEL_COLORS,
   LEVEL_LABELS,
   LEVEL_ORDER,
 } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { usePublishedProblems } from '@/hooks/usePublishedProblems';
-import { useSubmissionStatus } from '@/hooks/useSubmissionStatus';
+import { useSubmissionStatus, type SubmissionStatus } from '@/hooks/useSubmissionStatus';
 import { sameTopic } from '@/lib/problemsApi';
 import { normalizeDifficulty } from '@/lib/difficulty';
 import { Pagination } from '@/components/Pagination';
@@ -66,7 +68,69 @@ const LEVEL_WEIGHT: Record<SkillLevel, number> = {
   expert: 5,
 };
 
-const ITEMS_PER_PAGE = 6;
+type ProblemStatus = 'todo' | 'failed' | 'passed';
+type StatusFilter = 'all' | ProblemStatus;
+type SortField = 'default' | 'title' | 'difficulty';
+type SortDirection = 'asc' | 'desc';
+
+const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'todo', label: 'Chưa làm' },
+  { value: 'failed', label: 'Chưa đạt' },
+  { value: 'passed', label: 'Đã đạt' },
+];
+
+function getProblemStatus(problemId: string, submissionMap: ReadonlyMap<string, SubmissionStatus>): ProblemStatus {
+  const submissionStatus = submissionMap.get(problemId);
+  if (submissionStatus === 'passed') {
+    return 'passed';
+  }
+  if (submissionStatus === 'failed') {
+    return 'failed';
+  }
+  return 'todo';
+}
+
+function getProblemLevel(problem: PracticeProblem): SkillLevel {
+  const normalizedLevel = normalizeDifficulty(problem.difficulty);
+  if (normalizedLevel) {
+    return normalizedLevel;
+  }
+  return problem.difficulty;
+}
+
+function toShortDescription(description: string): string {
+  const plainText = description
+    .replace(/[#*`>_]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plainText.length > 160) {
+    return plainText.substring(0, 157) + '...';
+  }
+  return plainText;
+}
+
+function renderStatusIcon(status: ProblemStatus) {
+  if (status === 'passed') {
+    return (
+      <span className="topic-problem-status is-passed" title="Đã đạt">
+        <CheckCircle2 size={17} />
+      </span>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <span className="topic-problem-status is-failed" title="Chưa đạt">
+        <Clock size={17} />
+      </span>
+    );
+  }
+  return (
+    <span className="topic-problem-status is-todo" title="Chưa làm">
+      <CircleDashed size={17} />
+    </span>
+  );
+}
 
 interface TopicDetailPageProps {
   topic: TopicInfo;
@@ -106,7 +170,9 @@ export function TopicDetailPage({
 
   const [search, setSearch] = useState('');
   const [diffFilter, setDiffFilter] = useState<'all' | SkillLevel>('all');
-  const [sortOrder, setSortOrder] = useState<'default' | 'name' | 'diff-asc' | 'diff-desc'>('default');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [sortField, setSortField] = useState<SortField>('default');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -142,26 +208,87 @@ export function TopicDetailPage({
     return counts;
   }, [allProblems]);
 
-  // Filtering & Sorting
+  const problemsMatchingSearchAndLevel = useMemo(() => {
+    const keyword = search.toLowerCase();
+    return allProblems.filter((problem) => {
+      const matchesSearch =
+        problem.title.toLowerCase().includes(keyword) ||
+        problem.description.toLowerCase().includes(keyword);
+      const matchesLevel = diffFilter === 'all' || getProblemLevel(problem) === diffFilter;
+      return matchesSearch && matchesLevel;
+    });
+  }, [allProblems, search, diffFilter]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<StatusFilter, number> = { all: 0, todo: 0, failed: 0, passed: 0 };
+    problemsMatchingSearchAndLevel.forEach((problem) => {
+      counts.all += 1;
+      counts[getProblemStatus(problem.id, submissionMap)] += 1;
+    });
+    return counts;
+  }, [problemsMatchingSearchAndLevel, submissionMap]);
+
   const filteredProblems = useMemo(() => {
-    return allProblems
-      .filter((p) => {
-        const matchesSearch =
-          p.title.toLowerCase().includes(search.toLowerCase()) ||
-          p.description.toLowerCase().includes(search.toLowerCase());
-        const pDiff = normalizeDifficulty(p.difficulty) || p.difficulty;
-        const matchesDiff = diffFilter === 'all' || pDiff === diffFilter;
-        return matchesSearch && matchesDiff;
-      })
-      .sort((a, b) => {
-        const aDiff = (normalizeDifficulty(a.difficulty) || a.difficulty) as SkillLevel;
-        const bDiff = (normalizeDifficulty(b.difficulty) || b.difficulty) as SkillLevel;
-        if (sortOrder === 'name') return a.title.localeCompare(b.title);
-        if (sortOrder === 'diff-asc') return (LEVEL_WEIGHT[aDiff] ?? 3) - (LEVEL_WEIGHT[bDiff] ?? 3);
-        if (sortOrder === 'diff-desc') return (LEVEL_WEIGHT[bDiff] ?? 3) - (LEVEL_WEIGHT[aDiff] ?? 3);
-        return 0;
-      });
-  }, [allProblems, search, diffFilter, sortOrder]);
+    const problemsMatchingStatus = problemsMatchingSearchAndLevel.filter((problem) => {
+      if (statusFilter === 'all') {
+        return true;
+      }
+      return getProblemStatus(problem.id, submissionMap) === statusFilter;
+    });
+
+    if (sortField === 'default') {
+      return problemsMatchingStatus;
+    }
+
+    let directionFactor = 1;
+    if (sortDirection === 'desc') {
+      directionFactor = -1;
+    }
+
+    const sortedProblems = [...problemsMatchingStatus];
+    sortedProblems.sort((firstProblem, secondProblem) => {
+      let comparison = 0;
+      if (sortField === 'title') {
+        comparison = firstProblem.title.localeCompare(secondProblem.title, 'vi');
+      } else {
+        comparison = LEVEL_WEIGHT[getProblemLevel(firstProblem)] - LEVEL_WEIGHT[getProblemLevel(secondProblem)];
+      }
+      return comparison * directionFactor;
+    });
+    return sortedProblems;
+  }, [problemsMatchingSearchAndLevel, statusFilter, submissionMap, sortField, sortDirection]);
+
+  const handleSortClick = (field: 'title' | 'difficulty') => {
+    if (sortField === field) {
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else {
+        setSortDirection('asc');
+      }
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+    setCurrentPage(1);
+  };
+
+  const renderSortIcon = (field: 'title' | 'difficulty') => {
+    if (sortField !== field) {
+      return <ArrowUpDown size={13} className="topic-sort-icon" />;
+    }
+    if (sortDirection === 'asc') {
+      return <ArrowUp size={13} className="topic-sort-icon is-active" />;
+    }
+    return <ArrowDown size={13} className="topic-sort-icon is-active" />;
+  };
+
+  const openProblem = (problemId: string) => {
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
+    onGoPractice(problemId);
+  };
 
   // Pagination Math
   const totalPages = Math.ceil(filteredProblems.length / pageSize) || 1;
@@ -171,13 +298,6 @@ export function TopicDetailPage({
     const start = (safeCurrentPage - 1) * pageSize;
     return filteredProblems.slice(start, start + pageSize);
   }, [filteredProblems, safeCurrentPage, pageSize]);
-
-  const handlePageChange = (page: number) => {
-    if (page >= 1 && page <= totalPages) {
-      setCurrentPage(page);
-      window.scrollTo({ top: 120, behavior: 'smooth' });
-    }
-  };
 
   return (
     <div className="site-shell">
@@ -321,20 +441,25 @@ export function TopicDetailPage({
             ))}
           </div>
 
-          {/* Sort Select */}
-          <div className="topic-sort-wrap">
-            <SlidersHorizontal size={14} className="sort-icon" />
-            <select
-              className="topic-sort-select"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
-            >
-              <option value="default">Sắp xếp: Mặc định</option>
-              <option value="name">Tên bài A-Z</option>
-              <option value="diff-asc">Độ khó: Thấp đến Cao</option>
-              <option value="diff-desc">Độ khó: Cao đến Thấp</option>
-            </select>
-          </div>
+          {isLoggedIn && (
+            <div className="topic-filter-tabs topic-status-tabs">
+              <CheckCircle2 size={14} className="filter-icon" />
+              {STATUS_FILTER_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`filter-tab ${statusFilter === option.value ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setStatusFilter(option.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  {option.label}
+                  <span className="topic-status-count">{statusCounts[option.value]}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Problem Grid */}
@@ -361,79 +486,107 @@ export function TopicDetailPage({
             <div className="empty-problems-state">
               <Code2 size={40} strokeWidth={1.2} />
               <h3>Không tìm thấy bài tập phù hợp</h3>
-              <p>Thử thay đổi từ khóa tìm kiếm hoặc chọn bộ lọc độ khó khác.</p>
+              <p>Thử thay đổi từ khóa tìm kiếm hoặc chọn bộ lọc khác.</p>
             </div>
           ) : (
-            <div className="topic-problems-grid">
-              {paginatedProblems.map((p) => {
-                const subStatus = submissionMap.get(p.id);
-
-                return (
-                  <article
-                    key={p.id}
-                    className={`problem-item-card ${subStatus ? `is-${subStatus}` : ''}`}
-                  >
-                    <div className="problem-item-head">
-                      <div className="problem-item-title-wrap">
-                        <Code2 size={18} className="problem-code-icon" />
-                        <h3 className="problem-item-title">{p.title}</h3>
-                        {subStatus === 'passed' && (
-                          <span className="problem-status-badge passed">
-                            <CheckCircle2 size={11} /> Đã luyện
-                          </span>
-                        )}
-                        {subStatus === 'failed' && (
-                          <span className="problem-status-badge failed">
-                            <Clock size={11} /> Chưa đạt
-                          </span>
-                        )}
-                      </div>
-                      <span
-                        className="problem-diff-badge"
-                        style={{
-                          color: LEVEL_COLORS[normalizeDifficulty(p.difficulty) || p.difficulty] || '#5e8dfa',
-                          backgroundColor: `${LEVEL_COLORS[normalizeDifficulty(p.difficulty) || p.difficulty] || '#5e8dfa'}15`,
-                          borderColor: `${LEVEL_COLORS[normalizeDifficulty(p.difficulty) || p.difficulty] || '#5e8dfa'}40`,
-                        }}
-                      >
-                        {LEVEL_LABELS[normalizeDifficulty(p.difficulty) || p.difficulty] || p.difficulty}
-                      </span>
-                    </div>
-
-                    <p className="problem-item-desc">{p.description}</p>
-
-                    <div className="problem-item-footer">
-                      <span className="problem-topic-tag">{p.topic}</span>
+            <div className="topic-problem-table-wrap">
+              <table className="topic-problem-table">
+                <thead>
+                  <tr>
+                    <th className="topic-problem-col-status">Trạng thái</th>
+                    <th className="topic-problem-col-index">#</th>
+                    <th className="topic-problem-col-title">
                       <button
-                        className={`assessment-primary problem-action-btn ${
-                          subStatus === 'passed' ? 'btn-passed' : ''
-                        }`}
-                        onClick={() => {
-                          if (!isLoggedIn) {
-                            setShowLoginModal(true);
-                            return;
+                        type="button"
+                        className="topic-sort-header"
+                        onClick={() => handleSortClick('title')}
+                      >
+                        Tên bài tập
+                        {renderSortIcon('title')}
+                      </button>
+                    </th>
+                    <th className="topic-problem-col-level">
+                      <button
+                        type="button"
+                        className="topic-sort-header"
+                        onClick={() => handleSortClick('difficulty')}
+                      >
+                        Độ khó
+                        {renderSortIcon('difficulty')}
+                      </button>
+                    </th>
+                    <th className="topic-problem-col-action">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedProblems.map((problem, index) => {
+                    const problemStatus = getProblemStatus(problem.id, submissionMap);
+                    const problemLevel = getProblemLevel(problem);
+                    const levelColor = LEVEL_COLORS[problemLevel];
+                    const rowNumber = (safeCurrentPage - 1) * pageSize + index + 1;
+
+                    let actionLabel = 'Luyện';
+                    let ActionIcon: LucideIcon = Play;
+                    if (problemStatus === 'passed') {
+                      actionLabel = 'Luyện lại';
+                      ActionIcon = RotateCcw;
+                    } else if (problemStatus === 'failed') {
+                      actionLabel = 'Thử lại';
+                    }
+
+                    return (
+                      <tr
+                        key={problem.id}
+                        className={`topic-problem-row is-${problemStatus}`}
+                        tabIndex={0}
+                        onClick={() => openProblem(problem.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            openProblem(problem.id);
                           }
-                          onGoPractice(p.id);
                         }}
                       >
-                        {subStatus === 'passed' ? (
-                          <>
-                            <RotateCcw size={12} /> Luyện lại
-                          </>
-                        ) : subStatus === 'failed' ? (
-                          <>
-                            <Play size={12} /> Thử lại
-                          </>
-                        ) : (
-                          <>
-                            <Play size={12} /> Luyện bài này
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                        <td className="topic-problem-col-status">{renderStatusIcon(problemStatus)}</td>
+                        <td className="topic-problem-col-index">{rowNumber}</td>
+                        <td className="topic-problem-col-title">
+                          <div className="topic-problem-title">{problem.title}</div>
+                          <div className="topic-problem-desc">{toShortDescription(problem.description)}</div>
+                        </td>
+                        <td className="topic-problem-col-level">
+                          <div className="topic-problem-level-cell">
+                            <span
+                              className="topic-problem-level"
+                              style={{
+                                color: levelColor,
+                                backgroundColor: `${levelColor}18`,
+                                borderColor: `${levelColor}55`,
+                              }}
+                            >
+                              {LEVEL_LABELS[problemLevel]}
+                            </span>
+                            {userTopicLevel === problemLevel && (
+                              <span className="topic-problem-fit">Phù hợp</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="topic-problem-col-action">
+                          <button
+                            type="button"
+                            className={`topic-problem-action is-${problemStatus}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openProblem(problem.id);
+                            }}
+                          >
+                            <ActionIcon size={12} />
+                            {actionLabel}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

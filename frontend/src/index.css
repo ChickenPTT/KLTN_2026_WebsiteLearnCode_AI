@@ -16063,3 +16063,274 @@ html[data-theme="light"] .expanded-detail-modal .attempt-badge {
   background: #f5f3ff;
   border-color: #ddd6fe;
 }
+
+/* ── Bảng danh sách bài tập trong trang chủ đề ── */
+.topic-status-tabs .topic-status-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.topic-status-tabs .filter-tab.is-active .topic-status-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--on-primary);
+}
+
+.topic-problem-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow-x: auto;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-card);
+}
+
+.topic-problem-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.topic-problem-table thead th {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.topic-problem-table tbody td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-body);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.topic-problem-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.topic-problem-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.topic-problem-row:hover,
+.topic-problem-row:focus-visible {
+  background: var(--primary-soft);
+}
+
+.topic-problem-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.topic-problem-table .topic-problem-col-status {
+  width: 112px;
+  text-align: center;
+}
+
+.topic-problem-table .topic-problem-col-index {
+  width: 56px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.topic-problem-table .topic-problem-col-level {
+  width: 210px;
+}
+
+.topic-problem-table .topic-problem-col-action {
+  width: 140px;
+  text-align: right;
+}
+
+.topic-sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.topic-sort-header:hover {
+  color: var(--text);
+}
+
+.topic-sort-icon {
+  opacity: 0.55;
+}
+
+.topic-sort-icon.is-active {
+  opacity: 1;
+  color: var(--primary);
+}
+
+.topic-problem-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.topic-problem-status.is-passed {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.topic-problem-status.is-failed {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.topic-problem-status.is-todo {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.topic-problem-title {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.topic-problem-row:hover .topic-problem-title {
+  color: var(--primary);
+}
+
+.topic-problem-desc {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topic-problem-level-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.topic-problem-level {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topic-problem-fit {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topic-problem-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.topic-problem-action:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.topic-problem-action.is-passed {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+}
+
+.topic-problem-action.is-passed:hover {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  border-color: var(--success);
+}
+
+.topic-problem-action.is-failed {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  color: var(--warning);
+}
+
+.topic-problem-action.is-failed:hover {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  border-color: var(--warning);
+}
+
+@media (max-width: 640px) {
+  .topic-problem-table .topic-problem-col-index,
+  .topic-problem-table .topic-problem-col-action,
+  .topic-problem-desc {
+    display: none;
+  }
+
+  .topic-problem-table .topic-problem-col-status {
+    width: 64px;
+  }
+
+  .topic-problem-table thead .topic-problem-col-status {
+    white-space: normal;
+  }
+
+  .topic-problem-table .topic-problem-col-level {
+    width: 128px;
+  }
+
+  .topic-problem-table thead th,
+  .topic-problem-table tbody td {
+    padding: 12px 10px;
+  }
+}
