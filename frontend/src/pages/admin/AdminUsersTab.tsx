@@ -21,6 +21,41 @@ function RoleBadge({ role }: { role: UserRecord['role'] }) {
   );
 }
 
+interface AccountStatusSwitchProps {
+  isActive: boolean;
+  onClick: () => void;
+}
+
+function AccountStatusSwitch({ isActive, onClick }: AccountStatusSwitchProps) {
+  let stateClassName = 'is-off';
+  let label = 'Đã khóa';
+  let title = 'Bấm để mở khóa tài khoản';
+  if (isActive) {
+    stateClassName = 'is-on';
+    label = 'Hoạt động';
+    title = 'Bấm để khóa tài khoản';
+  }
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isActive}
+      className={`account-status-switch ${stateClassName}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      title={title}
+    >
+      <span className="account-status-track">
+        <span className="account-status-knob" />
+      </span>
+      <span className="account-status-label">{label}</span>
+    </button>
+  );
+}
+
 interface AdminUsersTabProps {
   users: UserRecord[];
   onOpenAddUserModal: () => void;
@@ -251,18 +286,10 @@ export function AdminUsersTab({
                         (Tài khoản của bạn)
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        className={`admin-toggle-switch ${u.status === 'active' ? 'is-on' : 'is-off'}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setTogglingUser(u);
-                        }}
-                        title={u.status === 'active' ? 'Click để khóa tài khoản' : 'Click để mở khóa tài khoản'}
-                      >
-                        <span className="toggle-slider" />
-                        <span className="toggle-label">{u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}</span>
-                      </button>
+                      <AccountStatusSwitch
+                        isActive={u.status === 'active'}
+                        onClick={() => setTogglingUser(u)}
+                      />
                     )}
                   </td>
                   <td className="history-time">{u.joinDate}</td>
