@@ -16,11 +16,64 @@ import java.util.*;
 @Service
 public class ProblemGeneratorService implements IProblemGenerator {
 
-    private static final int Number_Tescase = 3;
     private static final String TITLE_MARKER = "TIÊU ĐỀ:";
     private static final String STATEMENT_MARKER = "ĐỀ BÀI:";
+    private static final String CONSTRAINTS_HEADING = "Ràng buộc";
+    private static final String CONSTRAINTS_SEPARATOR = "\n\nRàng buộc:\n";
     private static final int MAX_TITLE_LENGTH = 120;
+    private static final int EXAMPLE_MAX_SIZE = 8;
     private static final Logger log = LoggerFactory.getLogger(ProblemGeneratorService.class);
+
+    private record LevelProfile(int rank, String label, int testCaseCount, String writingGuide, Set<String> aliases) {
+    }
+
+    private static final LevelProfile BEGINNER_PROFILE = new LevelProfile(
+            1,
+            "Mới bắt đầu",
+            3,
+            "Dùng ngữ cảnh đời thường thật đơn giản, câu ngắn và dễ hiểu. "
+                    + "Giải thích rõ đầu vào gồm những gì và cần in ra gì. "
+                    + "Có thể thêm một câu gợi ý hướng làm.",
+            Set.of("beginner", "easy", "dễ", "de", "mới-bắt-đầu", "moi-bat-dau", "level-1", "1"));
+
+    private static final LevelProfile BASIC_PROFILE = new LevelProfile(
+            2,
+            "Cơ bản",
+            4,
+            "Dùng ngữ cảnh quen thuộc, mô tả rõ ràng từng yêu cầu. "
+                    + "Không gợi ý cách giải.",
+            Set.of("basic", "medium-easy", "medium-dễ", "medium-de", "cơ-bản", "co-ban", "level-2", "2"));
+
+    private static final LevelProfile INTERMEDIATE_PROFILE = new LevelProfile(
+            3,
+            "Trung bình",
+            5,
+            "Dùng ngữ cảnh thực tế, người giải phải tự rút ra yêu cầu từ câu chuyện. "
+                    + "Không gợi ý cách giải.",
+            Set.of("intermediate", "medium", "trung-bình", "trung-binh", "level-3", "3"));
+
+    private static final LevelProfile ADVANCED_PROFILE = new LevelProfile(
+            4,
+            "Khá",
+            6,
+            "Dùng ngữ cảnh thực tế có nhiều chi tiết, yêu cầu được nêu gọn và chính xác. "
+                    + "Không gợi ý thuật toán. Nhắc người giải chú ý các trường hợp đặc biệt.",
+            Set.of("advanced", "medium-hard", "medium-khó", "medium-kho", "khá", "kha", "level-4", "4"));
+
+    private static final LevelProfile EXPERT_PROFILE = new LevelProfile(
+            5,
+            "Nâng cao",
+            7,
+            "Viết theo văn phong đề thi lập trình: ngắn gọn, chặt chẽ, không gợi ý. "
+                    + "Người giải phải tự chọn thuật toán phù hợp và tự xử lý các trường hợp biên.",
+            Set.of("expert", "hard", "khó", "kho", "nâng-cao", "nang-cao", "level-5", "5"));
+
+    private static final List<LevelProfile> LEVEL_PROFILES = List.of(
+            BEGINNER_PROFILE,
+            BASIC_PROFILE,
+            INTERMEDIATE_PROFILE,
+            ADVANCED_PROFILE,
+            EXPERT_PROFILE);
 
     private final TemplateRepository templateRepository;
     private final ProblemRepository problemRepository;
@@ -49,12 +102,11 @@ public class ProblemGeneratorService implements IProblemGenerator {
         // Do thoi gian tung buoc -> ghi log "[SINH DE] ..." de biet cham o dau
         long tStart = System.nanoTime();
         List<Long> judgeMs = new ArrayList<>();
+        LevelProfile levelProfile = resolveLevelProfile(template.getLevel());
 
         // Bước 1: random input + chạy reference solution để lấy output chuẩn
         List<TestCaseEntity> testCases = new ArrayList<>();
-        for (int i = 0; i < Number_Tescase; i++) {
-            String input = generateInput(template);
-
+        for (String input : buildTestInputs(template, levelProfile.testCaseCount())) {
             long tJudge = System.nanoTime();
             Map<String, Object> result = judgeService.runCode(
                     template.getReferenceSolutionCode(), template.getLanguageId(), input);
@@ -77,26 +129,18 @@ public class ProblemGeneratorService implements IProblemGenerator {
 
         // Bước 2: paraphrase đề bài (tùy chọn)
         Set<String> usedTitles = findUsedTitles(templateId);
-        String finalStatement = template.getStatementPattern();
+        String statementBody = template.getStatementPattern();
         String finalTitle = null;
         long aiMs = 0;
         if (useAiParaphrase) {
             long tAi = System.nanoTime();
-            String prompt = "Viết lại đề bài lập trình sau bằng ngữ cảnh/tên biến khác, "
-                    + "GIỮ NGUYÊN yêu cầu đầu vào/đầu ra và độ khó, chỉ đổi cách diễn đạt. "
-                    + "Đồng thời đặt một tiêu đề ngắn (tối đa 10 từ) phù hợp với ngữ cảnh mới.\n"
-                    + "Trả về ĐÚNG định dạng sau, không thêm lời dẫn:\n"
-                    + TITLE_MARKER + " <tiêu đề>\n"
-                    + STATEMENT_MARKER + "\n"
-                    + "<đề bài đã viết lại>\n\n"
-                    + "Đề bài gốc:\n"
-                    + template.getStatementPattern();
+            String prompt = buildParaphrasePrompt(template, levelProfile);
             String aiResponse = geminiService.askGemini(prompt);
             aiMs = msSince(tAi);
 
             ParaphraseResult paraphrase = parseParaphrase(aiResponse);
             if (!paraphrase.statement().isBlank()) {
-                finalStatement = paraphrase.statement();
+                statementBody = paraphrase.statement();
             }
             if (isAcceptableTitle(paraphrase.title(), usedTitles)) {
                 finalTitle = paraphrase.title();
@@ -105,6 +149,7 @@ public class ProblemGeneratorService implements IProblemGenerator {
         if (finalTitle == null) {
             finalTitle = buildFallbackTitle(template.getName(), usedTitles);
         }
+        String finalStatement = attachConstraints(statementBody, buildConstraintLines(template));
 
         // Bước 3: lưu thành Problem mới, status = DRAFT
         Problem problem = new Problem();
@@ -129,10 +174,141 @@ public class ProblemGeneratorService implements IProblemGenerator {
         long dbMs = msSince(tDb);
 
         long judgeTotal = judgeMs.stream().mapToLong(Long::longValue).sum();
-        log.info("[SINH DE] template={} | tong={} ms | Judge0 {} lan={} ms {} | AI viet lai={} | luu DB={} ms",
-                templateId, msSince(tStart), judgeMs.size(), judgeTotal, judgeMs,
+        log.info("[SINH DE] template={} | cap do={} | tong={} ms | Judge0 {} lan={} ms {} | AI viet lai={} | luu DB={} ms",
+                templateId, levelProfile.label(), msSince(tStart), judgeMs.size(), judgeTotal, judgeMs,
                 useAiParaphrase ? aiMs + " ms" : "khong dung", dbMs);
         return saved;
+    }
+
+    private static LevelProfile resolveLevelProfile(String level) {
+        if (level == null) {
+            return INTERMEDIATE_PROFILE;
+        }
+        String normalizedLevel = level.trim().toLowerCase(Locale.ROOT).replaceAll("[_\\s]+", "-");
+        for (LevelProfile levelProfile : LEVEL_PROFILES) {
+            if (levelProfile.aliases().contains(normalizedLevel)) {
+                return levelProfile;
+            }
+        }
+        return INTERMEDIATE_PROFILE;
+    }
+
+    private static String buildParaphrasePrompt(Template template, LevelProfile levelProfile) {
+        StringBuilder promptBuilder = new StringBuilder();
+        promptBuilder.append("Bạn là giáo viên dạy lập trình. Hãy viết lại đề bài lập trình dưới đây bằng một ngữ cảnh mới.\n\n");
+        promptBuilder.append("Thông tin bài:\n");
+        promptBuilder.append("- Chủ đề: ").append(template.getTopic().getName()).append("\n");
+        promptBuilder.append("- Cấp độ: ").append(levelProfile.label())
+                .append(" (mức ").append(levelProfile.rank()).append(" trên thang 5 mức)\n");
+        promptBuilder.append("- Dữ liệu vào: ").append(describeInputFormat(template)).append("\n\n");
+        promptBuilder.append("Văn phong theo cấp độ: ").append(levelProfile.writingGuide()).append("\n\n");
+        promptBuilder.append("Quy tắc bắt buộc:\n");
+        promptBuilder.append("- Giữ nguyên yêu cầu bài toán, định dạng dữ liệu vào và kết quả in ra, vì lời giải mẫu đã cố định.\n");
+        promptBuilder.append("- Không thêm yêu cầu mới, không bỏ bớt yêu cầu cũ, không đổi cách tính kết quả.\n");
+        promptBuilder.append("- Không viết phần Ràng buộc và phần Ví dụ, hệ thống sẽ tự thêm hai phần này.\n");
+        promptBuilder.append("- Đặt một tiêu đề ngắn, tối đa 10 từ, hợp với ngữ cảnh mới.\n\n");
+        promptBuilder.append("Trả về ĐÚNG định dạng sau, không thêm lời dẫn:\n");
+        promptBuilder.append(TITLE_MARKER).append(" <tiêu đề>\n");
+        promptBuilder.append(STATEMENT_MARKER).append("\n");
+        promptBuilder.append("<đề bài đã viết lại>\n\n");
+        promptBuilder.append("Đề bài gốc:\n");
+        promptBuilder.append(template.getStatementPattern());
+        return promptBuilder.toString();
+    }
+
+    private static String describeInputFormat(Template template) {
+        Template.GeneratorType generatorType = template.getGeneratorType();
+        if (generatorType == Template.GeneratorType.TWO_INTEGERS) {
+            return "một dòng gồm hai số nguyên a và b cách nhau bởi dấu cách";
+        }
+        if (generatorType == Template.GeneratorType.INTEGER_ARRAY) {
+            return "dòng đầu là số nguyên n, dòng thứ hai gồm n số nguyên cách nhau bởi dấu cách";
+        }
+        if (generatorType == Template.GeneratorType.STRING_BASIC) {
+            return "một dòng là một chuỗi chỉ gồm chữ cái thường";
+        }
+        return "theo đề bài gốc";
+    }
+
+    private static List<String> buildConstraintLines(Template template) {
+        List<String> constraintLines = new ArrayList<>();
+        Template.GeneratorType generatorType = template.getGeneratorType();
+        if (generatorType == Template.GeneratorType.TWO_INTEGERS) {
+            constraintLines.add("- " + template.getMinValue() + " ≤ a, b ≤ " + template.getMaxValue());
+        } else if (generatorType == Template.GeneratorType.INTEGER_ARRAY) {
+            constraintLines.add("- " + template.getMinN() + " ≤ n ≤ " + template.getMaxN());
+            constraintLines.add("- Mỗi phần tử của mảng là số nguyên từ " + template.getMinValue()
+                    + " đến " + template.getMaxValue());
+        } else if (generatorType == Template.GeneratorType.STRING_BASIC) {
+            constraintLines.add("- Độ dài chuỗi từ " + template.getMinN() + " đến " + template.getMaxN() + " ký tự");
+            constraintLines.add("- Chuỗi chỉ gồm các chữ cái thường từ a đến z");
+        }
+        return constraintLines;
+    }
+
+    private static String attachConstraints(String statement, List<String> constraintLines) {
+        String statementWithoutConstraints = removeConstraintsSection(statement);
+        if (constraintLines.isEmpty()) {
+            return statementWithoutConstraints;
+        }
+        return statementWithoutConstraints + CONSTRAINTS_SEPARATOR + String.join("\n", constraintLines);
+    }
+
+    private static String removeConstraintsSection(String statement) {
+        if (statement == null) {
+            return "";
+        }
+        String[] lines = statement.split("\n");
+        StringBuilder keptBuilder = new StringBuilder();
+        for (String line : lines) {
+            if (startsWithIgnoreCase(removeMarkdown(line), CONSTRAINTS_HEADING)) {
+                break;
+            }
+            keptBuilder.append(line).append("\n");
+        }
+        return keptBuilder.toString().trim();
+    }
+
+    private List<String> buildTestInputs(Template template, int testCaseCount) {
+        if (template.getGeneratorType() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mẫu đề chưa chọn kiểu sinh dữ liệu");
+        }
+        List<String> inputs = new ArrayList<>();
+        inputs.add(generateExampleInput(template));
+        inputs.add(generateBoundaryInput(template, false));
+        inputs.add(generateBoundaryInput(template, true));
+        while (inputs.size() < testCaseCount) {
+            inputs.add(generateInput(template));
+        }
+        return inputs;
+    }
+
+    private String generateExampleInput(Template template) {
+        if (template.getGeneratorType() == Template.GeneratorType.TWO_INTEGERS) {
+            return generateInput(template);
+        }
+        int exampleMaximumSize = Math.min(template.getMaxN(), Math.max(template.getMinN(), EXAMPLE_MAX_SIZE));
+        int exampleSize = randomInRange(template.getMinN(), exampleMaximumSize);
+        return generateSizedInput(template, exampleSize);
+    }
+
+    private String generateBoundaryInput(Template template, boolean useLargest) {
+        if (template.getGeneratorType() == Template.GeneratorType.TWO_INTEGERS) {
+            int boundaryValue;
+            if (useLargest) {
+                boundaryValue = template.getMaxValue();
+            } else {
+                boundaryValue = template.getMinValue();
+            }
+            return boundaryValue + " " + boundaryValue;
+        }
+        int boundarySize;
+        if (useLargest) {
+            boundarySize = template.getMaxN();
+        } else {
+            boundarySize = template.getMinN();
+        }
+        return generateSizedInput(template, boundarySize);
     }
 
     private record ParaphraseResult(String title, String statement) {
@@ -224,28 +400,33 @@ public class ProblemGeneratorService implements IProblemGenerator {
 
     // Random input dựa vào generatorType của template
     public String generateInput(Template template) {
+        if (template.getGeneratorType() == Template.GeneratorType.TWO_INTEGERS) {
+            int firstValue = randomInRange(template.getMinValue(), template.getMaxValue());
+            int secondValue = randomInRange(template.getMinValue(), template.getMaxValue());
+            return firstValue + " " + secondValue;
+        }
+        int size = randomInRange(template.getMinN(), template.getMaxN());
+        return generateSizedInput(template, size);
+    }
+
+    private String generateSizedInput(Template template, int size) {
         switch (template.getGeneratorType()) {
-            case TWO_INTEGERS -> {
-                int a = randomInRange(template.getMinValue(), template.getMaxValue());
-                int b = randomInRange(template.getMinValue(), template.getMaxValue());
-                return a + " " + b;
-            }
             case INTEGER_ARRAY -> {
-                int n = randomInRange(template.getMinN(), template.getMaxN());
-                StringBuilder arr = new StringBuilder();
-                for (int i = 0; i < n; i++) {
-                    if (i > 0) arr.append(" ");
-                    arr.append(randomInRange(template.getMinValue(), template.getMaxValue()));
+                StringBuilder arrayBuilder = new StringBuilder();
+                for (int index = 0; index < size; index++) {
+                    if (index > 0) {
+                        arrayBuilder.append(" ");
+                    }
+                    arrayBuilder.append(randomInRange(template.getMinValue(), template.getMaxValue()));
                 }
-                return n + "\n" + arr;
+                return size + "\n" + arrayBuilder;
             }
             case STRING_BASIC -> {
-                int len = randomInRange(template.getMinN(), template.getMaxN());
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < len; i++) {
-                    sb.append((char) ('a' + random.nextInt(26)));
+                StringBuilder stringBuilder = new StringBuilder();
+                for (int index = 0; index < size; index++) {
+                    stringBuilder.append((char) ('a' + random.nextInt(26)));
                 }
-                return sb.toString();
+                return stringBuilder.toString();
             }
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "generatorType chưa được hỗ trợ: " + template.getGeneratorType());
         }
