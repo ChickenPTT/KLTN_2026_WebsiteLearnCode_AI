@@ -76,6 +76,8 @@ public class JudgeController {
                 languageId,
                 testCases,
                 finishedCount -> {
+                },
+                judgedResponse -> {
                 });
     }
 

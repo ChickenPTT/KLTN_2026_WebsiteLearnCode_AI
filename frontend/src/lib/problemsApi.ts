@@ -97,6 +97,7 @@ export interface AnalyzeResponse {
   aiFeedback: AiFeedback | null;
   /** Co khi AI loi — ket qua cham van hop le */
   aiError?: string;
+  aiPending?: boolean;
 }
 
 export interface SubmitJobStart {
@@ -105,7 +106,7 @@ export interface SubmitJobStart {
   previousHistoryId: number | null;
 }
 
-export type SubmitJobStatus = 'RUNNING' | 'DONE' | 'ERROR';
+export type SubmitJobStatus = 'RUNNING' | 'JUDGED' | 'DONE' | 'ERROR';
 
 export interface SubmitJobView {
   jobId: string;

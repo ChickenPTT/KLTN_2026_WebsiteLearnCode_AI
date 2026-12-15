@@ -16346,3 +16346,10 @@ html[data-theme="light"] .expanded-detail-modal .attempt-badge {
   font-size: 12.5px;
   line-height: 1.5;
 }
+
+.ai-hint .ai-hint-pending {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}

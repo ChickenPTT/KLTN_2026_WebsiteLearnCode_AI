@@ -168,6 +168,7 @@ function PracticePage({
   const [aiError, setAiError] = useState<string | null>(null);
   const [submitProgress, setSubmitProgress] = useState<SubmitProgress | null>(null);
   const [resumeNotice, setResumeNotice] = useState<string | null>(null);
+  const [aiPending, setAiPending] = useState(false);
   const submitPollingRef = useRef<SubmitPolling>({ jobId: null, timerId: null });
   const [showWarning, setShowWarning] = useState(true);
 
@@ -290,6 +291,7 @@ function PracticePage({
     setAiError(null);
     setSubmitResult(null);
     setResumeNotice(null);
+    setAiPending(false);
   };
 
   const goToProblem = (id: string) => onGoPractice(id);
@@ -384,6 +386,7 @@ function PracticePage({
       clearPendingSubmission(user.id, problemId);
     }
     setSubmitProgress(null);
+    setAiPending(false);
   };
 
   const showResultFromHistory = async (problemId: string, previousHistoryId: number | null) => {
@@ -426,6 +429,7 @@ function PracticePage({
     const polling = submitPollingRef.current;
     polling.jobId = jobId;
     let failureCount = 0;
+    let testsApplied = false;
 
     const checkJob = async () => {
       if (polling.jobId !== jobId) {
@@ -442,9 +446,26 @@ function PracticePage({
           polling.timerId = window.setTimeout(checkJob, SUBMIT_POLL_INTERVAL_MS);
           return;
         }
+        if (jobView.status === 'JUDGED') {
+          if (!testsApplied && jobView.result) {
+            applySubmitResult(jobView.result);
+            testsApplied = true;
+            setSubmitProgress(null);
+            setAiPending(true);
+          }
+          polling.timerId = window.setTimeout(checkJob, SUBMIT_POLL_INTERVAL_MS);
+          return;
+        }
         finishSubmitJob(problemId);
         if (jobView.status === 'DONE' && jobView.result) {
-          applySubmitResult(jobView.result);
+          if (testsApplied) {
+            setAiFeedback(jobView.result.aiFeedback);
+            setAiError(jobView.result.aiError ?? null);
+          } else {
+            applySubmitResult(jobView.result);
+          }
+        } else if (testsApplied) {
+          setRunError(jobView.errorMessage ?? INTERRUPTED_SUBMIT_MESSAGE);
         } else {
           setRunState('idle');
           setRunError(jobView.errorMessage ?? INTERRUPTED_SUBMIT_MESSAGE);
@@ -463,8 +484,13 @@ function PracticePage({
           polling.jobId = null;
           polling.timerId = null;
           setSubmitProgress(null);
-          setRunState('idle');
-          setRunError('Mất kết nối khi đang theo dõi bài chấm. Tải lại trang để xem kết quả.');
+          setAiPending(false);
+          if (testsApplied) {
+            setAiError('Mất kết nối khi đang chờ AI nhận xét. Xem lại nhận xét trong trang Lịch sử.');
+          } else {
+            setRunState('idle');
+            setRunError('Mất kết nối khi đang theo dõi bài chấm. Tải lại trang để xem kết quả.');
+          }
           return;
         }
         polling.timerId = window.setTimeout(checkJob, SUBMIT_POLL_INTERVAL_MS * 2);
@@ -866,6 +892,12 @@ function PracticePage({
                     <strong>Dòng cần xem lại:</strong> {aiFeedback.suspectedLines.join(', ')}
                   </p>
                 )}
+              </div>
+            )}
+            {aiPending && (
+              <div className="ai-hint">
+                <div className="ai-hint-head"><Lightbulb size={15} /> Nhận xét từ AI</div>
+                <p className="ai-hint-pending"><Clock size={13} className="spin" /> AI đang nhận xét bài làm của bạn...</p>
               </div>
             )}
             {aiError && (

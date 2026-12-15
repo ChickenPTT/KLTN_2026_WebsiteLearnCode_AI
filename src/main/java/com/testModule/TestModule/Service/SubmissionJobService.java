@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 @Service
@@ -27,6 +28,7 @@ public class SubmissionJobService {
 
     public enum JobStatus {
         RUNNING,
+        JUDGED,
         DONE,
         ERROR
     }
@@ -135,15 +137,24 @@ public class SubmissionJobService {
                                        String sourceCode,
                                        int languageId,
                                        List<TestCase> testCases,
-                                       IntConsumer onTestFinished) {
+                                       IntConsumer onTestFinished,
+                                       Consumer<Map<String, Object>> onTestsJudged) {
         List<TestCaseResult> testResults = judgeService.runAllTestCases(
                 sourceCode,
                 languageId,
                 testCases,
                 onTestFinished);
+        boolean allPassed = testResults.stream().allMatch(TestCaseResult::isPassed);
+
+        Map<String, Object> judgedResponse = new HashMap<>();
+        judgedResponse.put("passed", allPassed);
+        judgedResponse.put("testResults", testResults);
+        judgedResponse.put("aiFeedback", null);
+        judgedResponse.put("aiPending", true);
+        onTestsJudged.accept(judgedResponse);
 
         Map<String, Object> response = new HashMap<>();
-        response.put("passed", testResults.stream().allMatch(TestCaseResult::isPassed));
+        response.put("passed", allPassed);
         response.put("testResults", testResults);
         AiFeedback aiFeedback = null;
         try {
@@ -170,7 +181,11 @@ public class SubmissionJobService {
                     sourceCode,
                     languageId,
                     testCases,
-                    finishedCount -> job.completedTests.set(finishedCount));
+                    finishedCount -> job.completedTests.accumulateAndGet(finishedCount, Math::max),
+                    judgedResponse -> {
+                        job.result = judgedResponse;
+                        job.status = JobStatus.JUDGED;
+                    });
             job.result = response;
             job.status = JobStatus.DONE;
         } catch (RuntimeException exception) {
@@ -182,7 +197,7 @@ public class SubmissionJobService {
 
     private void removeExpiredJobs() {
         Instant expiredBefore = Instant.now().minus(JOB_RETENTION);
-        jobs.values().removeIf(job -> job.getStatus() != JobStatus.RUNNING
+        jobs.values().removeIf(job -> (job.getStatus() == JobStatus.DONE || job.getStatus() == JobStatus.ERROR)
                 && job.getCreatedAt().isBefore(expiredBefore));
     }
 
