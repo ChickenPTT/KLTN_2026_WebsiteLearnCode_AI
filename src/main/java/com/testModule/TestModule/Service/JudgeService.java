@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntConsumer;
 
 @Service
 public class JudgeService {
@@ -57,6 +58,14 @@ public class JudgeService {
     }
 
     public List<TestCaseResult> runAllTestCases(String sourceCode, int languageId, List<TestCase> testCases) {
+        return runAllTestCases(sourceCode, languageId, testCases, finishedCount -> {
+        });
+    }
+
+    public List<TestCaseResult> runAllTestCases(String sourceCode,
+                                                int languageId,
+                                                List<TestCase> testCases,
+                                                IntConsumer onTestFinished) {
         List<TestCaseResult> results = new ArrayList<>();
 
         for (TestCase tc : testCases) {
@@ -85,6 +94,7 @@ public class JudgeService {
             }
             tcResult.setErrorOutput(errorOutput);
             results.add(tcResult);
+            onTestFinished.accept(results.size());
         }
 
         return results;

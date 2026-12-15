@@ -60,7 +60,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/template/**").hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers(HttpMethod.GET, "/api/admin/**").hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/run", "/api/submit", "/api/analyze", "/api/history/**").authenticated()
+                        .requestMatchers("/api/run", "/api/submit", "/api/analyze", "/api/analyze/jobs", "/api/analyze/jobs/*", "/api/history/**").authenticated()
                         // Thi dau: khach xem duoc mua giai + bang xep hang; vao thi phai dang nhap
                         .requestMatchers(HttpMethod.GET, "/api/contest/current", "/api/contest/seasons", "/api/contest/seasons/*/leaderboard").permitAll()
                         .requestMatchers("/api/contest/**").authenticated()

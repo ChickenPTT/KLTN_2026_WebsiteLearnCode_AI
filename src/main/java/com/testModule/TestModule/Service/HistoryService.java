@@ -68,6 +68,19 @@ public class HistoryService implements IHistory {
                 .collect(Collectors.toList());
     }
 
+    public Long findLatestHistoryId(Long studentId, Long problemId) {
+        Long latestHistoryId = null;
+        for (HistorySubmit history : historySubmitRepository.findByStudentId(studentId)) {
+            if (!history.getProblem().getId().equals(problemId)) {
+                continue;
+            }
+            if (latestHistoryId == null || history.getId() > latestHistoryId) {
+                latestHistoryId = history.getId();
+            }
+        }
+        return latestHistoryId;
+    }
+
 //    Judge0 tra time dang chuoi giay ("0.012"), co the null khi loi bien dich
     private static Double parseTime(String time) {
         if (time == null || time.isBlank()) return null;

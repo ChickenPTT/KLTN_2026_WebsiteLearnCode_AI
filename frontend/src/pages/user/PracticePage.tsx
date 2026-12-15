@@ -19,7 +19,16 @@ import {
   ChevronUp,
   Shuffle,
 } from 'lucide-react';
-import { isAutoSaveEnabled, loadCode, practiceCodeKey, saveCode } from '@/lib/codeDraft';
+import {
+  clearPendingSubmission,
+  isAutoSaveEnabled,
+  loadCode,
+  loadPendingSubmission,
+  practiceCodeKey,
+  saveCode,
+  savePendingSubmission,
+} from '@/lib/codeDraft';
+import { ApiError } from '@/lib/api';
 import { disableEditorCopyPaste } from '@/lib/editorGuards';
 import { LEVEL_COLORS, LEVEL_LABELS, type PracticeProblem, type AuthMode } from '@/types';
 import { normalizeDifficulty } from '@/lib/difficulty';
@@ -29,11 +38,13 @@ import { LoginModal } from '@/components/LoginModal';
 import { useAuth } from '@/hooks/useAuth';
 import { usePublishedProblems } from '@/hooks/usePublishedProblems';
 import {
+  historyApi,
   judgeApi,
   problemsApi,
   STARTER_CODE,
   toPracticeProblem,
   type AiFeedback,
+  type AnalyzeResponse,
   type CodeLanguage,
   type TestCaseResult,
 } from '@/lib/problemsApi';
@@ -59,6 +70,30 @@ interface PracticePageProps {
 
 
 type RunState = 'idle' | 'running' | 'passed' | 'failed';
+
+interface SubmitProgress {
+  completed: number;
+  total: number;
+}
+
+interface SubmitPolling {
+  jobId: string | null;
+  timerId: number | null;
+}
+
+function describeRunningState(submitProgress: SubmitProgress | null): string {
+  if (!submitProgress) {
+    return 'Đang chấm bài... (có thể mất vài giây)';
+  }
+  if (submitProgress.total > 0 && submitProgress.completed >= submitProgress.total) {
+    return 'Đã chấm xong các test, AI đang nhận xét bài làm...';
+  }
+  return `Đang chấm bài... (${submitProgress.completed}/${submitProgress.total} test)`;
+}
+
+const SUBMIT_POLL_INTERVAL_MS = 1500;
+const SUBMIT_POLL_MAX_FAILURES = 5;
+const INTERRUPTED_SUBMIT_MESSAGE = 'Lượt chấm trước bị gián đoạn. Bạn vui lòng nộp lại.';
 
 interface SubmitResult {
   passed: boolean;
@@ -131,6 +166,9 @@ function PracticePage({
   const [runError, setRunError] = useState<string | null>(null);
   const [aiFeedback, setAiFeedback] = useState<AiFeedback | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [submitProgress, setSubmitProgress] = useState<SubmitProgress | null>(null);
+  const [resumeNotice, setResumeNotice] = useState<string | null>(null);
+  const submitPollingRef = useRef<SubmitPolling>({ jobId: null, timerId: null });
   const [showWarning, setShowWarning] = useState(true);
 
   // Split resizer state (percentage of full width for problem panel)
@@ -251,6 +289,7 @@ function PracticePage({
     setAiFeedback(null);
     setAiError(null);
     setSubmitResult(null);
+    setResumeNotice(null);
   };
 
   const goToProblem = (id: string) => onGoPractice(id);
@@ -299,24 +338,161 @@ function PracticePage({
     resetResults();
     setRunState('running');
     try {
-      const res = await judgeApi.submit(problem.id, code, language);
-      setResults(res.testResults);
-      setAiFeedback(res.aiFeedback);
-      setAiError(res.aiError ?? null);
-      setRunState(res.passed ? 'passed' : 'failed');
-      const firstFail = res.testResults.find((r) => !r.passed);
-      setSubmitResult({
-        passed: res.passed,
-        label: firstFail ? caseLabel(firstFail) : 'Accepted',
-        results: res.testResults,
-        runtime: maxRuntime(res.testResults),
-        memory: maxMemory(res.testResults),
-      });
+      const jobStart = await judgeApi.startSubmit(problem.id, code, language);
+      if (user) {
+        savePendingSubmission(user.id, problem.id, {
+          jobId: jobStart.jobId,
+          previousHistoryId: jobStart.previousHistoryId,
+          startedAt: Date.now(),
+        });
+      }
+      setSubmitProgress({ completed: 0, total: jobStart.totalTests });
+      followSubmitJob(jobStart.jobId, problem.id, jobStart.previousHistoryId);
     } catch (e) {
       setRunError(errorMessage(e));
       setRunState('idle');
     }
   };
+
+  const applySubmitResult = (submitResponse: AnalyzeResponse) => {
+    setResults(submitResponse.testResults);
+    setAiFeedback(submitResponse.aiFeedback);
+    setAiError(submitResponse.aiError ?? null);
+    if (submitResponse.passed) {
+      setRunState('passed');
+    } else {
+      setRunState('failed');
+    }
+    const firstFailedResult = submitResponse.testResults.find((testResult) => !testResult.passed);
+    let resultLabel = 'Accepted';
+    if (firstFailedResult) {
+      resultLabel = caseLabel(firstFailedResult);
+    }
+    setSubmitResult({
+      passed: submitResponse.passed,
+      label: resultLabel,
+      results: submitResponse.testResults,
+      runtime: maxRuntime(submitResponse.testResults),
+      memory: maxMemory(submitResponse.testResults),
+    });
+  };
+
+  const finishSubmitJob = (problemId: string) => {
+    submitPollingRef.current.jobId = null;
+    submitPollingRef.current.timerId = null;
+    if (user) {
+      clearPendingSubmission(user.id, problemId);
+    }
+    setSubmitProgress(null);
+  };
+
+  const showResultFromHistory = async (problemId: string, previousHistoryId: number | null) => {
+    try {
+      const historyItems = await historyApi.mine();
+      const newerItems = historyItems.filter((historyItem) => {
+        if (String(historyItem.problemId) !== problemId) {
+          return false;
+        }
+        if (previousHistoryId === null) {
+          return true;
+        }
+        return historyItem.id > previousHistoryId;
+      });
+      if (newerItems.length === 0) {
+        setRunState('idle');
+        setRunError(INTERRUPTED_SUBMIT_MESSAGE);
+        return;
+      }
+      const latestItem = newerItems.reduce((latest, current) => {
+        if (current.id > latest.id) {
+          return current;
+        }
+        return latest;
+      });
+      if (latestItem.passed) {
+        setRunState('passed');
+        setResumeNotice('Bài nộp trước của bạn đã chấm xong và đạt. Xem chi tiết trong trang Lịch sử.');
+      } else {
+        setRunState('failed');
+        setResumeNotice('Bài nộp trước của bạn đã chấm xong nhưng chưa đạt. Xem chi tiết trong trang Lịch sử.');
+      }
+    } catch {
+      setRunState('idle');
+      setRunError(INTERRUPTED_SUBMIT_MESSAGE);
+    }
+  };
+
+  const followSubmitJob = (jobId: string, problemId: string, previousHistoryId: number | null) => {
+    const polling = submitPollingRef.current;
+    polling.jobId = jobId;
+    let failureCount = 0;
+
+    const checkJob = async () => {
+      if (polling.jobId !== jobId) {
+        return;
+      }
+      try {
+        const jobView = await judgeApi.getSubmitJob(jobId);
+        if (polling.jobId !== jobId) {
+          return;
+        }
+        failureCount = 0;
+        if (jobView.status === 'RUNNING') {
+          setSubmitProgress({ completed: jobView.completedTests, total: jobView.totalTests });
+          polling.timerId = window.setTimeout(checkJob, SUBMIT_POLL_INTERVAL_MS);
+          return;
+        }
+        finishSubmitJob(problemId);
+        if (jobView.status === 'DONE' && jobView.result) {
+          applySubmitResult(jobView.result);
+        } else {
+          setRunState('idle');
+          setRunError(jobView.errorMessage ?? INTERRUPTED_SUBMIT_MESSAGE);
+        }
+      } catch (error) {
+        if (polling.jobId !== jobId) {
+          return;
+        }
+        if (error instanceof ApiError && error.status === 404) {
+          finishSubmitJob(problemId);
+          await showResultFromHistory(problemId, previousHistoryId);
+          return;
+        }
+        failureCount = failureCount + 1;
+        if (failureCount >= SUBMIT_POLL_MAX_FAILURES) {
+          polling.jobId = null;
+          polling.timerId = null;
+          setSubmitProgress(null);
+          setRunState('idle');
+          setRunError('Mất kết nối khi đang theo dõi bài chấm. Tải lại trang để xem kết quả.');
+          return;
+        }
+        polling.timerId = window.setTimeout(checkJob, SUBMIT_POLL_INTERVAL_MS * 2);
+      }
+    };
+
+    void checkJob();
+  };
+
+  useEffect(() => {
+    const polling = submitPollingRef.current;
+    if (problem && user) {
+      const pendingSubmission = loadPendingSubmission(user.id, problem.id);
+      if (pendingSubmission) {
+        setRunState('running');
+        setResumeNotice(null);
+        followSubmitJob(pendingSubmission.jobId, problem.id, pendingSubmission.previousHistoryId);
+      }
+    }
+    return () => {
+      polling.jobId = null;
+      if (polling.timerId !== null) {
+        window.clearTimeout(polling.timerId);
+        polling.timerId = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problem?.id, user?.id]);
 
   const handleEditorMount = (editor: unknown): void => {
     disableEditorCopyPaste(editor);
@@ -622,10 +798,18 @@ function PracticePage({
           <div className="results-panel">
             <div className="results-panel-header">
               {runState === 'idle' && <><Terminal size={15} /> <span>Sẵn sàng chạy code ({language === 'java' ? 'Java' : 'Python'})</span></>}
-              {runState === 'running' && <><Clock size={15} className="spin" /> <span>Đang chấm bài... (có thể mất vài giây)</span></>}
+              {runState === 'running' && <><Clock size={15} className="spin" /> <span>{describeRunningState(submitProgress)}</span></>}
               {runState === 'passed' && <><CheckCircle2 size={15} className="text-green" /> <span>Tất cả test case đã qua!</span></>}
               {runState === 'failed' && <><XCircle size={15} className="text-red" /> <span>Một số test case chưa qua</span></>}
             </div>
+            {runState === 'running' && submitProgress && (
+              <div className="practice-submit-note">
+                Bạn có thể rời trang trong lúc chấm. Kết quả vẫn được lưu và hiện lại khi bạn quay về bài này.
+              </div>
+            )}
+            {resumeNotice && (
+              <div className="practice-submit-note">{resumeNotice}</div>
+            )}
             {runError && (
               <div className="test-case is-fail" style={{ marginTop: 8 }}>
                 <div className="test-case-head">

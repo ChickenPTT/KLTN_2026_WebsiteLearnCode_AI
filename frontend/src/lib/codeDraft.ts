@@ -35,6 +35,64 @@ export function loadCode(key: string): string | null {
   }
 }
 
+export interface PendingSubmission {
+  jobId: string;
+  previousHistoryId: number | null;
+  startedAt: number;
+}
+
+function pendingSubmissionKey(userId: string | number, problemId: string | number): string {
+  return `practice_pending_submit_${userId}_${problemId}`;
+}
+
+export function savePendingSubmission(
+  userId: string | number,
+  problemId: string | number,
+  pendingSubmission: PendingSubmission,
+): void {
+  try {
+    localStorage.setItem(pendingSubmissionKey(userId, problemId), JSON.stringify(pendingSubmission));
+  } catch {
+    return;
+  }
+}
+
+export function loadPendingSubmission(userId: string | number, problemId: string | number): PendingSubmission | null {
+  try {
+    const storedValue = localStorage.getItem(pendingSubmissionKey(userId, problemId));
+    if (!storedValue) {
+      return null;
+    }
+    const parsedValue = JSON.parse(storedValue) as Partial<PendingSubmission>;
+    if (typeof parsedValue.jobId !== 'string') {
+      return null;
+    }
+    let previousHistoryId: number | null = null;
+    if (typeof parsedValue.previousHistoryId === 'number') {
+      previousHistoryId = parsedValue.previousHistoryId;
+    }
+    let startedAt = 0;
+    if (typeof parsedValue.startedAt === 'number') {
+      startedAt = parsedValue.startedAt;
+    }
+    return {
+      jobId: parsedValue.jobId,
+      previousHistoryId: previousHistoryId,
+      startedAt: startedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingSubmission(userId: string | number, problemId: string | number): void {
+  try {
+    localStorage.removeItem(pendingSubmissionKey(userId, problemId));
+  } catch {
+    return;
+  }
+}
+
 export function saveCode(key: string, value: string): void {
   if (!isAutoSaveEnabled()) return;
   try {

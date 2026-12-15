@@ -99,6 +99,24 @@ export interface AnalyzeResponse {
   aiError?: string;
 }
 
+export interface SubmitJobStart {
+  jobId: string;
+  totalTests: number;
+  previousHistoryId: number | null;
+}
+
+export type SubmitJobStatus = 'RUNNING' | 'DONE' | 'ERROR';
+
+export interface SubmitJobView {
+  jobId: string;
+  problemId: number;
+  status: SubmitJobStatus;
+  completedTests: number;
+  totalTests: number;
+  result: AnalyzeResponse | null;
+  errorMessage: string | null;
+}
+
 export interface VerifyResult {
   allPassed: boolean;
   results: TestCaseResult[];
@@ -255,6 +273,12 @@ export const judgeApi = {
       '/api/analyze',
       json({ problem_id: Number(problemId), source_code: sourceCode, language_id: LANGUAGE_IDS[language] }),
     ),
+  startSubmit: (problemId: string | number, sourceCode: string, language: CodeLanguage) =>
+    apiFetch<SubmitJobStart>(
+      '/api/analyze/jobs',
+      json({ problem_id: Number(problemId), source_code: sourceCode, language_id: LANGUAGE_IDS[language] }),
+    ),
+  getSubmitJob: (jobId: string) => apiFetch<SubmitJobView>(`/api/analyze/jobs/${encodeURIComponent(jobId)}`),
 };
 
 export const templateApi = {
