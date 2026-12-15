@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronUp,
   Shuffle,
+  Keyboard,
 } from 'lucide-react';
 import {
   clearPendingSubmission,
@@ -30,6 +31,7 @@ import {
 } from '@/lib/codeDraft';
 import { ApiError } from '@/lib/api';
 import { disableEditorCopyPaste } from '@/lib/editorGuards';
+import { getShortcuts, registerCodeSuggestions } from '@/lib/editorSuggestions';
 import { LEVEL_COLORS, LEVEL_LABELS, type PracticeProblem, type AuthMode } from '@/types';
 import { normalizeDifficulty } from '@/lib/difficulty';
 import { Header } from '@/layout/Header';
@@ -183,6 +185,7 @@ function PracticePage({
 
   // Popup states
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [submitResult, setSubmitResult] = useState<SubmitResult | null>(null);
 
   // Login modal state
@@ -771,6 +774,16 @@ function PracticePage({
                 <span>{isExpanded ? 'Thu nhỏ' : 'Mở rộng code'}</span>
               </button>
 
+              <button
+                type="button"
+                className="practice-icon-btn"
+                onClick={() => setShowShortcuts(true)}
+                title="Xem các từ viết tắt, gõ rồi nhấn Tab để chèn code mẫu"
+              >
+                <Keyboard size={14} />
+                <span>Viết tắt</span>
+              </button>
+
             </div>
 
             <div className="editor-actions">
@@ -802,6 +815,7 @@ function PracticePage({
               language={language}
               value={code}
               onChange={handleCodeChange}
+              beforeMount={registerCodeSuggestions}
               onMount={handleEditorMount}
               theme={editorTheme}
               options={{
@@ -817,6 +831,10 @@ function PracticePage({
                 tabSize: 4,
                 automaticLayout: true,
                 contextmenu: false,
+                tabCompletion: 'on',
+                snippetSuggestions: 'top',
+                quickSuggestions: true,
+                suggestOnTriggerCharacters: true,
               }}
             />
           </div>
@@ -921,6 +939,41 @@ function PracticePage({
         onConfirm={handleSubmitConfirmed}
         onCancel={() => setShowSubmitConfirm(false)}
       />
+
+      {/* ── Modal danh sách viết tắt ── */}
+      {showShortcuts && (
+        <div className="dialog-overlay" onClick={() => setShowShortcuts(false)}>
+          <div className="shortcut-modal" onClick={(e) => e.stopPropagation()}>
+            <button className="dialog-close" onClick={() => setShowShortcuts(false)}>
+              <X size={18} />
+            </button>
+            <h2 className="shortcut-modal-title">
+              Viết tắt cho {language === 'java' ? 'Java' : 'Python'}
+            </h2>
+            <p className="shortcut-modal-hint">
+              Gõ từ viết tắt rồi nhấn <kbd>Tab</kbd> để chèn code mẫu. Nhấn <kbd>Tab</kbd> tiếp để nhảy tới ô cần sửa. Nhấn <kbd>Ctrl</kbd> + <kbd>Space</kbd> để xem gợi ý bất kỳ lúc nào.
+            </p>
+            <table className="shortcut-table">
+              <thead>
+                <tr>
+                  <th>Gõ</th>
+                  <th>Ý nghĩa</th>
+                  <th>Kết quả</th>
+                </tr>
+              </thead>
+              <tbody>
+                {getShortcuts(language).map((shortcut) => (
+                  <tr key={shortcut.prefix}>
+                    <td><code>{shortcut.prefix}</code></td>
+                    <td>{shortcut.description}</td>
+                    <td><code>{shortcut.preview}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal yêu cầu đăng nhập ── */}
       <LoginModal
