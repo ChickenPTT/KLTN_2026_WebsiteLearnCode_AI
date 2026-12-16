@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Header } from '@/layout/Header';
 import { Footer } from '@/layout/Footer';
+import { useAuth } from '@/hooks/useAuth';
 import type { AuthMode } from '@/types';
 import { publicApi } from '@/lib/api';
 import type { PublicStats } from '@/lib/api';
@@ -89,6 +90,8 @@ export function LandingPage({
   onLoggedOut,
 }: LandingPageProps) {
   const [stats, setStats] = useState<PublicStats>(DEFAULT_STATS);
+  const { user } = useAuth();
+  const isLoggedIn = Boolean(user);
 
   useEffect(() => {
     publicApi.getStats().then(setStats).catch(() => {});
@@ -166,9 +169,11 @@ export function LandingPage({
               >
                 Bắt đầu luyện tập <ChevronRight size={14} />
               </button>
-              <button className="secondary-button" onClick={() => onGoAuth('login')}>
-                Đã có tài khoản
-              </button>
+              {!isLoggedIn && (
+                <button className="secondary-button" onClick={() => onGoAuth('login')}>
+                  Đã có tài khoản
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -438,9 +443,11 @@ export function LandingPage({
               <button className="primary-button" onClick={onGoTopics}>
                 Khám phá bài tập <ChevronRight size={14} />
               </button>
-              <button className="secondary-button" onClick={() => onGoAuth('signup')}>
-                Tạo tài khoản miễn phí
-              </button>
+              {!isLoggedIn && (
+                <button className="secondary-button" onClick={() => onGoAuth('signup')}>
+                  Tạo tài khoản miễn phí
+                </button>
+              )}
             </div>
           </div>
         </section>
