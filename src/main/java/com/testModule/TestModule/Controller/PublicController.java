@@ -50,8 +50,11 @@ public class PublicController {
         // Count total problems (AI generated + manual)
         long totalProblems = problemRepository.count();
 
-        // Count published problems only
-        long publishedProblems = problemRepository.countByStatus(Problem.Status.PUBLISHED);
+        // Chỉ đếm bài luyện tập đã xuất bản, không tính bài Đấu hạng
+        long publishedProblems = problemRepository.countPracticeByStatus(
+                Problem.Status.PUBLISHED,
+                Problem.Purpose.CONTEST
+        );
 
         // Count submissions today
         long submissionsToday = historySubmitRepository.countSubmissionsToday(startOfDay);

@@ -24,6 +24,9 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
 
     long countByStatus(Problem.Status status);
 
+    @Query("SELECT COUNT(p) FROM Problem p WHERE p.status = :status AND (p.purpose IS NULL OR p.purpose <> :contest)")
+    long countPracticeByStatus(@Param("status") Problem.Status status, @Param("contest") Problem.Purpose contest);
+
     List<Problem> findByTemplate_Id(Long templateId);
 
     long countBySourceType(Problem.SourceType sourceType);
